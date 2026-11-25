@@ -45,6 +45,14 @@ class PresentationMixin:
         self.art.draw_player(screen,(px,py),self.camera,self.lantern.illumination,self.world.facing,
                              self.visual_time,self.world.player.velocity,self.world.grounded,self.player_animation,
                              carried=self.lantern.carried)
+        puzzle=self.region_puzzle.get(self.room) if hasattr(self,'region_puzzle') else None
+        if puzzle is not None:
+            gx=REGIONS[self.room].start+420-self.camera
+            colour=(120,200,160) if puzzle.solved else (200,160,120)
+            pygame.draw.rect(screen,colour,(round(gx)-14,388,28,72),border_radius=4)
+            pygame.draw.rect(screen,(40,50,60),(round(gx)-10,392,20,64),border_radius=3)
+            if not puzzle.solved:
+                self._text("E · PUZZLE",round(gx),378,12,(230,200,150),center=True)
         if self.planted:
             x,y=self.planted[0]-self.camera,self.planted[1]
             pygame.draw.rect(screen,(233,184,104),(x-6,y+8,13,18),border_radius=3)
@@ -68,9 +76,13 @@ class PresentationMixin:
                 self._text(f"Dekati tiga benda yang masih berpendar · {sum(e['taken'] for e in self.boss.echoes)}/3",480,181,16,config.WAX,center=True)
         if self.state=='journal':
             self._draw_journal()
-        elif self.state=='menu':
+        elif self.state in ('menu','difficulty','settings'):
             self._draw_menu()
-        elif self.state=='paused':
+            if self.state=='difficulty':
+                self._draw_difficulty()
+            elif self.state=='settings':
+                self._draw_settings()
+        elif self.state in ('paused','pause_settings'):
             self._draw_pause()
         elif self.state=='ending':
             self._draw_ending()
@@ -127,12 +139,76 @@ class PresentationMixin:
             self._caption("Rawat sumbu, ingat gaung dan simpan pita. Waspadai tombol merah dan mesin yang masih bergerak.",209,18,255)
         self._text(f"{self.journal_page+1}/{pages} · ←/→ halaman · J/ESC kembali",480,488,16,config.WAX,center=True)
 
+    def _menu_veil(self, alpha=230):
+        veil=pygame.Surface(config.SIZE,pygame.SRCALPHA)
+        veil.fill((6,10,16,alpha))
+        self.canvas.blit(veil,(0,0))
+
+    def _button(self, rect, label, selected, sub=None):
+        # card-style button
+        base=(28,38,46) if not selected else (46,62,72)
+        border=config.WAX if selected else (90,100,95)
+        pygame.draw.rect(self.canvas,base,rect,border_radius=8)
+        pygame.draw.rect(self.canvas,border,rect,2,border_radius=8)
+        if selected:
+            pygame.draw.rect(self.canvas,(204,174,112,40),rect.inflate(-4,-4),border_radius=6)
+        self._text(label,rect.centerx,rect.centery-(6 if sub else 0),17,
+                   config.WAX if selected else config.BONE,center=True)
+        if sub:
+            self._text(sub,rect.centerx,rect.centery+10,11,(140,150,145),center=True)
+
     def _draw_menu(self):
-        self._caption("NUR\nTHE LONG WAY HOME",145,32,255)
-        self._caption("Ingatan, cahaya, dan mesin yang tidak pernah berhenti.\nENTER mulai · C lanjut · M suara",294,18,255)
+        self._menu_veil(235)
+        # Title block
+        self._text("NUR",480,95,68,config.BONE,center=True)
+        self._text("THE LONG WAY HOME",480,155,15,(170,175,165),center=True)
+        self._text("Ingatan, cahaya, dan mesin yang tidak pernah berhenti.",480,180,12,(120,130,125),center=True)
+        if self.state=="menu":
+            labels=["Mulai perjalanan baru","Lanjutkan checkpoint",
+                    "Kesulitan: "+self.difficulty.capitalize(),
+                    "Pengaturan","Keluar"]
+            rects=self._menu_rects(5)
+            for i,(r,label) in enumerate(zip(rects,labels)):
+                self._button(r,label,i==self.menu_index)
+            self._text("Klik atau ↑↓ + Enter   M mute   Esc keluar",480,485,11,(100,110,105),center=True)
+        self._text("C juga melanjutkan checkpoint",480,505,10,(90,100,95),center=True)
+
+    def _draw_difficulty(self):
+        self._menu_veil(245)
+        self._text("KESULITAN",480,120,40,config.BONE,center=True)
+        opts=[("Mudah","cahaya melimpah, stamina lambat habis"),
+              ("Sedang","pengalaman standar"),
+              ("Sulit","cahaya cepat habis, ancaman lebih sering")]
+        rects=self._menu_rects(3,start_y=232,height=56,gap=10)
+        for i,(name,desc) in enumerate(opts):
+            self._button(rects[i],name,i==self.menu_index,sub=desc)
+        self._text("Klik atau ↑↓ + Enter   Esc kembali",480,485,11,(100,110,105),center=True)
+
+    def _draw_settings(self):
+        self._menu_veil(245)
+        self._text("PENGATURAN",480,120,40,config.BONE,center=True)
+        items=["Suara: "+("Mati" if self.muted else "Nyala"),"Kembali"]
+        rects=self._menu_rects(2,start_y=250,height=44,gap=12)
+        for i,label in enumerate(items):
+            self._button(rects[i],label,i==self.menu_index)
+        self._text("Klik atau ↑↓ + Enter   Esc kembali",480,485,11,(100,110,105),center=True)
 
     def _draw_pause(self):
-        self._caption("ISTIRAHAT\nESC kembali · R kembali ke stasiun terakhir\nCahaya dan napas berhenti berkurang saat istirahat.",203,21,255)
+        self._menu_veil(220)
+        self._text("ISTIRAHAT",480,170,44,config.BONE,center=True)
+        self._text("cahaya tetap menunggu",480,218,14,(170,175,165),center=True)
+        if self.state=="paused":
+            items=["Lanjut","Pengaturan","Ulangi ruangan","Menu utama"]
+            rects=self._menu_rects(4,start_y=278,height=38,gap=10)
+            for i,label in enumerate(items):
+                self._button(rects[i],label,i==self.menu_index)
+            self._text("Esc lanjut  R ulangi  S pengaturan  Q menu utama",480,470,11,(100,110,105),center=True)
+        else:
+            items=["Suara: "+("Mati" if self.muted else "Nyala"),"Kembali"]
+            rects=self._menu_rects(2,start_y=278,height=44,gap=12)
+            for i,label in enumerate(items):
+                self._button(rects[i],label,i==self.menu_index)
+            self._text("Klik atau ↑↓ + Enter   Esc kembali",480,470,11,(100,110,105),center=True)
 
     def _draw_ending(self):
         # No NPC figures: the ending shows the player and its surviving flame.

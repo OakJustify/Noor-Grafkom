@@ -1,98 +1,343 @@
-# 04 — Rancangan visual dan gameplay
+# 04 — Design
 
-Dokumen ini menjelaskan *bagaimana* game terlihat dan terasa. Kebutuhan ada di
-`02-requirement.md`, batas implementasi di `03-architecture.md`, dan parameter
-teknis akhir di `05-specifications.md`.
+This document describes **how Noor looks and feels**. Requirements live in `02-requirements.md`; structural limits live in `03-architecture.md`; final technical parameters live in `05-specifications.md`.
 
-## Arah seni
+**Principle.** Design describes *shape and intent*, not *behavior contract*. How a mechanism must behave belongs to `05-specifications.md`. How the project is structurally organized belongs to `03-architecture.md`. This document covers art direction, visual layers, gameplay feel, interaction flow, and the design references used to arrive at them.
 
-Noor memakai **ilustrasi vektor storybook prosedural**, bukan aset lukisan tangan
-studio. Seluruh gambar utama digambar dengan `pycairo` (sesuai ketentuan mata
-kuliah), lalu dikomposisikan dengan NumPy/Pygame di CPU. Tidak ada shader GPU
-yang diklaim. Spiritfarer hanya dipakai sebagai arah referensi untuk kehangatan,
-warna, gerak, dan kedalaman—bukan sumber karakter, aset, atau musik.
+---
 
-Palet hampir monokrom: `VOID (4,5,7)`, `INK (10,12,15)`, `ASH (25,27,32)`,
-`SLATE (46,49,56)`, `BONE (168,160,146)`. Satu-satunya warna yang "dimiliki"
-pemain adalah wax/ember lentera `(204,174,112)` / `(214,118,58)`. Merah gelap
-`(76,18,26)` hanya muncul sebagai petunjuk tubuh, bukan tekstur darah.
+## 1. Design Overview & Principles
 
-Kedalaman visual berasal dari skala, kontras nilai, tumpang tindih, dan
-parallax—bukan dari membuat objek transparan. Foreground gelap sengaja jarang
-untuk menjaga ruang negatif. Interior padat dibuat opak; kontur antialias dan
-ruang kosong tetap memiliki alpha.
+### 1.1 Core Approach
 
-## Empat lapisan, depan ke belakang
+Noor uses **procedural storybook vector illustration**, not studio hand-painted assets. All main visuals are drawn with `pycairo` (per the Computer Graphics course requirement) and composited on the CPU with NumPy/Pygame. **No GPU shader is claimed.** The pipeline is deliberate: the visual identity is *generated*, not *painted*, so it stays consistent across 29 regions and 112,360 px of world without requiring hand-painted asset volume the team cannot produce.
 
-Penomoran mengikuti urutan visual pengguna, bukan urutan gambar kode.
+### 1.2 Design Principles
 
-| Lapisan | Isi | Pengali kamera |
+1. **Mechanics over dialogue.** Alzheimer's symptoms are conveyed through mechanics — traces the player must remember, objects correct only in one perception, stations that give ember once — not through NPC exposition. There are no NPCs, no relationship system, and no voice acting.
+2. **Depth without transparency.** Visual depth comes from scale, value contrast, overlap, and parallax — **not** from making objects translucent. The dark foreground is sparse on purpose to preserve negative space. Solid interiors are opaque; antialiased contours and empty spaces still have alpha.
+3. **The lantern is a commitment, not a health bar.** The player's lantern is both the light source and the protection. Carrying it grants immunity from monsters even at zero charge; placing it down and walking out of its radius exposes the player. This turns the lantern into a *choice* the player makes, not a meter they watch.
+4. **One owned color.** The palette is almost monochrome; the only color "owned" by the player is the lantern's wax/ember. Nothing else in the world competes for that hue.
+5. **Restraint in representation.** Alzheimer's is a serious subject. No gore, no jump-scare, no "defeat the illness" framing. The ending shows NUR and an unattended flame, without NPC artwork.
+
+### 1.3 Art Direction References
+
+Noor draws on **Spiritfarer: Farewell Edition** as a *reference for warmth, color, motion, and depth only* — not as a source of characters, assets, or music. The table below records what was borrowed and what was deliberately not.
+
+| Reference aspect (Spiritfarer) | Borrowed into Noor? | How Noor adapts it |
+|---|---|---|
+| "Cozy" palette with pastels and bright blues | Partly | Noor stays near-monochrome (see 1.4); warmth is reserved for the lantern ember |
+| Studio Ghibli and classic Western/Japanese animation feel | Conceptually | Noor channels it through vector illustration and procedural composition, not hand-drawn frames |
+| Animal forms reflecting inner personality | No | No NPC characters exist in Noor; monsters are silhouettes, not personalities |
+| 12 fps hand animation in Toon Boom Harmony | No | Noor uses procedural 8-frame sets (see 2.3); animation rate is governed by `05-specifications.md` |
+| Watercolor textures painted in Photoshop | No | Noor uses supersampled vector illustration; no painted textures |
+| "Cozy management game about dying" | Conceptually | Noor is a narrative journey, not a management loop; it borrows the tone of care, not the resource loop |
+| Request → collect → fulfill → build loop | No | Noor has no NPC requests, no crafting, no ship-building |
+| Hug as core mechanic | No | Noor has no relationship system; the analogous mechanic is *kindling* a wick station |
+| Mood management | No | Noor tracks stamina and sanity, not NPC mood |
+| Deep character research into palliative care | Ethically aligned | Noor's educational framing follows the same ethical commitment; see `02-requirements.md` USR-10, USR-11, AC-16, AC-17 |
+
+Design references for level art and parallax that informed the v4 revision:
+
+- Jeremy Price, *Applying the Elements of Design and Principles of Design in Level Art* — https://www.gamedeveloper.com/art/applying-the-elements-of-design-and-principles-of-design-in-level-art
+- Godot documentation on 2D parallax, repetition, and common gaps — https://docs.godotengine.org/en/stable/tutorials/2d/2d_parallax.html
+
+### 1.4 Palette
+
+The palette is almost monochrome:
+
+- `VOID` — (4, 5, 7)
+- `INK` — (10, 12, 15)
+- `ASH` — (25, 27, 32)
+- `SLATE` — (46, 49, 56)
+- `BONE` — (168, 160, 146)
+
+The only color "owned" by the player is the lantern's wax/ember:
+
+- Wax — (204, 174, 112)
+- Ember — (214, 118, 58)
+
+Dark red `(76, 18, 26)` appears **only as a body hint**, never as blood texture. There is no gore.
+
+---
+
+## 2. Component & Structure Design
+
+### 2.1 World Structure at Design Level
+
+The world is a single continuous strip assembled from 29 authored regions (total 112,360 px). Each connector adds a 720 px road, an optional lookout, and one machine. From a design perspective, the world is organized as:
+
+- **Roads** — traversal, encounters, machine placement.
+- **Lookouts** — optional climbs that reward ribbons.
+- **Wick stations** — rest, glide unlock, ribbon deposit.
+- **Puzzle pockets** — 26 puzzles distributed across 12 categories.
+- **Boss arena** — in room 28.
+
+Region crossing changes the **narrative address**, not the visual world. The scene does not swap, fade, or erase foreground around the player when the address changes.
+
+### 2.2 Four Visual Layers
+
+The layer numbering follows the **user's front-to-back visual order**, not the code's painting order.
+
+| Layer | Contents | Camera multiplier |
 |---|---|---:|
-| 1 | Tiang dekat, dedaunan, kabel atas | 1,12 |
-| 2 | Terrain, puzzle, mesin, peti/tali, pemain, monster, stasiun sumbu | 1 |
-| 3 | Meja, kursi, pot, peti, pohon kecil; sambungan ≤120 px | 0,82 |
-| 4 | Rumah besar, bukit, hutan jauh, air | 0,12 |
+| 1 | Solid near posts, foliage, overhead lines | 1.12 |
+| 2 | Terrain, puzzles, machines, crates/rope, player, monsters, wick stations | 1 |
+| 3 | Small tables, chairs, pots, crates, saplings; connected silhouettes ≤120 px | .82 |
+| 4 | Large houses, hills, distant trees/forest, water | .12 |
 
-Gambar dijalankan terbalik (belakang ke depan). `scenery.py` menghasilkan chunk
-960 px dengan identitas terikat pada koordinat dunia. Saat alamat wilayah
-berubah, adegan tidak berganti, tidak fade, dan tidak menghapus foreground di
-sekitar pemain.
+Painting runs in **reverse order** (back to front). `scenery.py` generates 960 px chunks with world-anchored identity. Large-scale hill endpoints use global coordinates to avoid tile discontinuities.
 
-## Cahaya sebagai sumber daya dan pesan
+**Prop scale (current build).** Layer 3 small props (tables, chairs, pots, saplings, etc.) are kept deliberately compact — roughly 25% smaller than the previous pass — so they read as furniture and set dressing rather than as competing silhouettes. Layer 2 gameplay objects (terrain, machines, crates) are unchanged because their size is part of the physics contract.
 
-Lentera memiliki kapasitas yang turun per seperempat (`1,00 → 0,75 → 0,50 →
-0,25 → 0`), dengan peluruhan `0,00028/detik` dan lantai `0,045`. Saat charge
-nol, dunia yang dikomposisikan **hitam seluruhnya**; hanya instruksi pemulihan
-UI yang tetap terbaca. Fokus (F) menambah jangkauan dengan biaya baterai lebih
-cepat. Desaturasi dan bayangan biru-ungu bertambah seiring cahaya menipis.
+### 2.3 Player Animation
 
-Aturan perlindungan: **monster tidak menyerang selama lentera dibawa**, termasuk
-saat charge nol. Risiko muncul setelah lentera diletakkan (G) dan pemain keluar
-dari jangkauan cahayanya. Mesin tetap berbahaya kapan pun. Aturan ini membuat
-lentera menjadi komitmen, bukan sekadar indikator nyawa.
+Six **eight-frame** sets distinguish player states:
 
-## Gerak dan animasi
+- `idle`
+- `walk`
+- `run`
+- `jump`
+- `glide`
+- `focus`
 
-Enam set animasi delapan frame: `idle`, `walk`, `run`, `jump`, `glide`, `focus`.
-Jalan `190 px/s`, sprint `300 px/s` dengan stamina; sprint tidak pernah
-menguras charge lentera. Glide dibuka di stasiun sumbu tanpa penjaga dan dibatasi
-stamina. Lompat memakai takeoff/landing yang benar-benar tersedia di dunia
-kontinu.
+Movement feel: walk at 190 px/s; sprint at 300 px/s while stamina lasts. **Sprint never drains lantern charge** — stamina and light are separate resources so the player does not have to choose between moving fast and seeing. Glide is unlocked at an unattended wick station and limited by stamina. Jump uses takeoff and landing spaces that genuinely exist in the continuous world (no artificial forgiveness).
 
-## Monster dan mesin
+**Character scale (current build).** The player sprite is rendered at roughly **100×100 px** (scaled from the native 104×104 frame), down from the earlier 135×135. The intent is to keep NUR's silhouette readable without dominating the foreground, and to leave more negative space for the world and machines.
 
-Delapan bentuk monster terbuka bertahap pada 20/90/180/300/420/570/720/900 detik
-atau saat charge melewati ambang masing-masing. Serangan didahului peringatan
-sekitar 1,2 detik. Animasi kiri/kanan memakai pose bilateral, bukan flip
-`scale.x`. Phantom dari sistem halusinasi bersifat render-only: tidak masuk
-Pymunk dan tidak melukai pemain.
+### 2.4 Monsters
 
-Dua puluh delapan mesin di rute utama bergilir lima tipe: presser (tombol →
-peringatan 0,48 s → ayunan 0,14 s → tahan 0,55 s → retraksi 0,85 s → cooldown
-1,5 s), duri, uap (siklus 4,8 s), balok jatuh berkawat, dan pendulum. Posisi
-render dan kolisi memakai koordinat yang sama; setiap mesin punya tanda bahaya,
-peringatan, dan jendela untuk menghindar.
+Eight forms open progressively at 20 / 90 / 180 / 300 / 420 / 570 / 720 / 900 seconds, or when lantern charge passes each form's threshold. An attack is preceded by a **~1.2 s warning**. Left/right animation uses **bilateral pose**, not `scale.x` flip — the silhouettes are drawn for both directions.
 
-## Puzzle dan persepsi
+**Phantoms** from the hallucination system are **render-only**: they do not enter Pymunk and cannot harm the player. This keeps hallucination as a narrative and perceptual device, not a second combat system.
 
-Puzzle memakai dua belas kategori: ColorLogic, SequenceMemory, PressurePlate,
-ShadowAlignment, SoundTrigger, MirrorReflection, SymbolDecoding, TimingWindow,
-SpatialReasoning, ResourceTrade, Environmental, MemoryPalace. Tombol Q
-mengganti persepsi **NYATA ↔ GAUNG** secara edge-triggered dan mengubah platform
-mana yang benar-benar bisa diinjak. Gerbang yang dibuka tetap terbuka saat
-kembali; 144 milestone dipertahankan.
+### 2.5 Machines
 
-Desain ini menyampaikan gejala Alzheimer lewat mekanik, bukan dialog: jejak yang
-harus diingat, objek yang hanya benar di satu persepsi, dan stasiun yang memberi
-bara sekali. Tidak ada NPC, sistem hubungan, atau voice acting. Suara batin
-selalu ditandai `NUR · DALAM HATI`.
+Twenty-eight machines along the main route rotate through five types:
 
-## Antarmuka dan audio
+- **Presser** — button → 0.48 s warning → 0.14 s swing → 0.55 s hold → 0.85 s retraction → 1.5 s cooldown.
+- **Spikes** — fatal contact with the bed; jump must have real takeoff/landing space.
+- **Steam** — 4.8 s cycle with visible warning before the lethal column.
+- **Falling beam** — the same fall cycle, also triggered by a red tripwire.
+- **Pendulum** — periodic circle collision at the rendered bob position.
 
-HUD menampilkan charge lentera, stamina, dan akal (sanity). Jurnal/atlas (J)
-membuka halaman dengan ←/→; pause dan jurnal menghentikan drain. Kontrol penuh
-ada di `README.md` root.
+Render and collision share the **same coordinates**. Every machine has a hazard sign, a warning, and a window to avoid — the player is expected to read the rhythm, not memorize it.
 
-Audio terdiri dari musik original, jump berpitch naik, landing lembut, dan tiga
-lapisan stereo angin/dissonansi/napas sintetis yang berubah mengikuti cahaya.
-Ekspresi audio dihasilkan dari parameter simulasi, bukan file rekaman eksternal.
+### 2.6 Puzzles
+
+Puzzles use **twelve categories**:
+
+- ColorLogic
+- SequenceMemory
+- PressurePlate
+- ShadowAlignment
+- SoundTrigger
+- MirrorReflection
+- SymbolDecoding
+- TimingWindow
+- SpatialReasoning
+- ResourceTrade
+- Environmental
+- MemoryPalace
+
+The 26 catalog entries are distributed across these categories, minimum 2 per category (see `05-specifications.md` section 1.8 for the schema contract). The 22 `COMPONENT_CLASSES` in `nur_game.puzzles` are the building blocks; a single puzzle may combine components across categories.
+
+### 2.7 Perception Toggle
+
+`Q` toggles perception **NYATA ↔ GAUNG** (real ↔ echo), edge-triggered, and changes **which platforms are actually standable**. The world does not visibly change shape; the collider set that the player stands on does. This is the design expression of a symptom: the player is not shown a different world, they are *granted access* to a different world.
+
+Gates that have been opened stay open when the player backtracks. The 144 milestones are retained across retries.
+
+### 2.8 Interface and Audio
+
+**HUD** shows:
+
+- Lantern charge
+- Stamina
+- Sanity
+
+**Journal / atlas** (`J`) opens pages with `←` / `→`. Pause and journal stop the lantern drain. Full controls are listed in the repository `README.md`.
+
+**Audio** consists of:
+
+- Original music.
+- Pitch-raised jump sound.
+- Soft landing.
+- Three stereo layers of synthetic wind, dissonance, and breath that change with the light level.
+
+Audio expression is generated from simulation parameters, **not** from recorded files. There is no recorded speech and no downloaded game soundtrack.
+
+---
+
+## 3. Interaction & Experience Design
+
+### 3.1 Core Player Loop
+
+1. Player enters a region.
+2. Player moves, sprints, jumps; stamina drains and regenerates.
+3. Player carries, places, or retrieves the lantern; charge drains.
+4. Monsters activate or deactivate based on proximity and unlock state.
+5. Machines trigger; retry resets nearby machines without rebuilding the world.
+6. Player reaches a wick station, kindles it with `E`, optionally deposits a ribbon, unlocks glide.
+7. Progress saves at the next checkpoint.
+
+### 3.2 The Lantern Decision
+
+The lantern's design is built around **one rule**: a carried lantern protects the player at **any charge, including zero**. A placed lit lantern protects only inside its radius.
+
+This creates a recurring decision:
+
+- **Carry** — safe from monsters, but you cannot place light elsewhere.
+- **Place** — light extends your safe zone, but leaving it exposes you.
+- **Kindle** — at a wick station, `E` replenishes and unlocks glide, but you must reach the station first.
+
+Machines remain dangerous at all times — the lantern protects against monsters, not against iron, saws, or falling. The player is expected to internalize this distinction.
+
+### 3.3 Light as Message
+
+Lantern capacity drops in quarter steps: **1.00 → 0.75 → 0.50 → 0.25 → 0**, with 0.00028/s passive decay and a floor of 0.045. Focus (`F`) extends range at the cost of faster battery drain.
+
+As light decreases:
+
+- Desaturation increases.
+- Blue-purple shadow increases.
+
+At zero charge, the composed world is **completely black**; only the UI recovery instructions remain readable. The design message is direct: *when the light goes out, the world is gone, but the player can still find their way back.*
+
+### 3.4 Alzheimer's as Mechanic, Not Dialogue
+
+The design expresses Alzheimer's through systems, not exposition:
+
+- **Traces to remember** — the player is expected to recall paths and solved states.
+- **Objects correct only in one perception** — NYATA ↔ GAUNG makes some objects true and some false.
+- **Stations that give ember once** — the world is generous at first and stingy on return.
+
+There are no NPCs, no relationship system, and no voice acting. The inner voice is always marked `NUR · DALAM HATI`. The narrative does not claim an illness is defeated or cured by completing a journey.
+
+### 3.5 Experience Arc
+
+Across a single play session, the player should move through four felt phases:
+
+1. **Curiosity** — the world is near-monochrome, quiet, sparse. The lantern is the only warm thing.
+2. **Competence** — walking, sprinting, and gliding become familiar; puzzle categories start to read as patterns.
+3. **Attrition** — light drains, encounters escalate, backtracking becomes costly. The player starts *feeling* the cost of remembering.
+4. **Acceptance** — the ending reveals the Alzheimer's context. The lesson lands as recognition, not as a lecture.
+
+---
+
+## 4. Visual & Interface Design
+
+### 4.1 Visual Style
+
+**Procedural storybook vector illustration.** Supersampled vector shapes drawn with pycairo, composited on the CPU. Not studio hand-painted assets, not pixel art, not 3D.
+
+The style is legible at 960×540 and holds up across 112,360 px because every visual element is regenerated deterministically from world coordinates. There is no atlas of painted backgrounds; there is a generator.
+
+### 4.2 Composition Rules
+
+- **Sparse foreground** — Layer 1 is intentionally light to preserve negative space.
+- **Opaque interiors** — solid interiors stay opaque.
+- **Antialiased contours** — outlines and empty spaces keep alpha.
+- **Reverse painting order** — Layer 4 paints first, Layer 1 paints last.
+- **Bounded cache** — scenery uses a 32-tile cache; inspection backgrounds keep 6 entries.
+- **No alpha-dissolve on region change** — the world does not fade when the address changes.
+- **Camera lead (current build)** — the player is kept at roughly **30% of the screen width** (was 42%), so more of the world is visible ahead during traversal. This is a tuning value, not a contract; see `05-specifications.md` for the exact constant.
+- **Puzzle gates (current build)** — each region that owns an F4 puzzle renders a small gate (krem = terkunci, hijau = selesai) near the refuge; `E` within ~60 px solves it. Per-component interaction UI is still minimal.
+
+### 4.3 Parallax and Depth
+
+Camera multipliers follow the layer table in 2.2. Depth is created by:
+
+- Scale difference across layers.
+- Value contrast between near and far.
+- Overlap of silhouettes.
+- Parallax movement at the camera multipliers.
+
+Depth is **not** created by transparency. Objects do not fade to suggest distance; they shrink, dim, and overlap.
+
+### 4.4 Color Grading
+
+NumPy/Pygame **CPU grading** applies:
+
+1. Desaturation.
+2. Local gain.
+3. A warm halo around the lantern.
+
+Grading runs **after** the four planes are composited. At zero charge, the composed world is fully black; UI recovery instructions are drawn **afterward**, so they remain readable.
+
+No GPU shader is claimed. Grading is CPU-side by design — it keeps the pipeline testable and deterministic.
+
+### 4.5 Interface
+
+- **HUD** — lantern charge, stamina, sanity.
+- **Journal / atlas (`J`)** — pages navigated with `←` / `→`.
+- **Pause** — stops gameplay and stops lantern drain.
+- **Controls** — listed in the repository `README.md`.
+- **Inward voice label** — always `NUR · DALAM HATI`.
+
+### 4.6 Audio Design
+
+Audio is **generated**, not sourced:
+
+- Original music composed for the project.
+- Pitch-raised jump.
+- Soft landing.
+- Three stereo layers — wind, dissonance, synthetic breath — that gain or lose presence with the light level.
+
+`M` mutes continuous channels and one-shots. There is no recorded speech and no downloaded game soundtrack.
+
+---
+
+## 5. Models, Diagrams & Prototypes
+
+### 5.1 Design Artifacts
+
+The following artifacts exist or should exist to make the design verifiable:
+
+- **Layer diagram** — four layers with camera multipliers (section 2.2).
+- **Light curve** — capacity in quarter steps, decay, floor (section 3.3).
+- **Encounter unlock table** — eight forms, time and charge thresholds (referenced in `05-specifications.md`).
+- **Machine timing cards** — five machine types with their phase durations (section 2.5).
+- **Puzzle category map** — 12 categories mapped to the 22 `COMPONENT_CLASSES` (section 2.6 and `05-specifications.md` section 4.7).
+- **Player state diagram** — idle, walk, run, jump, glide, focus (section 2.3).
+- **Save-state schema** — the fields listed in `05-specifications.md` section 1.11.
+
+### 5.2 Prototypes
+
+Where possible, design intent is validated by prototypes rather than by static mockups:
+
+- **Grading prototype** — a standalone NumPy/Pygame script that applies desaturation, local gain, and warm halo to a test frame, to confirm the palette reads at 960×540.
+- **Parallax prototype** — four layers at their multipliers, scrubbed across a 960 px chunk, to confirm no tile discontinuity at hill endpoints.
+- **Machine timing prototype** — a presser and a pendulum in isolation, to confirm the warning windows feel fair.
+- **Perception toggle prototype** — NYATA ↔ GAUNG on a single puzzle pocket, to confirm the player can read which colliders are active.
+
+Prototypes are **throwaway**; their job is to answer a design question, not to ship.
+
+### 5.3 Alternatives Considered
+
+- **Room-based scenes vs continuous world.** Room-based (retained in `baseline_game.py` for tests) fragments narrative continuity and complicates backtracking persistence. Rejected for the player-facing build. See `03-architecture.md` D-01.
+- **Hand-painted watercolor assets (Spiritfarer-like) vs procedural vector.** Hand-painted assets are the wrong fit for a 4-person team on a course deadline, and they would make 112,360 px of world unreachable. Procedural vector keeps the visual identity consistent and testable. Rejected for delivery.
+- **GPU shader for grading vs CPU grading.** A GPU shader would be faster but harder to test and would break the "no GPU shader is claimed" constraint. Rejected.
+- **Mood management and NPC relationship loop (Spiritfarer-like) vs lantern-and-mechanic design.** A relationship loop would dilute the educational focus and require NPC dialogue and artwork, which the team explicitly avoided. Rejected.
+
+---
+
+## 6. Relationship to Other Documents
+
+| Document | Focus |
+|---|---|
+| `01-overview.md` | Project overview and objectives |
+| `02-requirements.md` | What is required and must be satisfied |
+| `03-architecture.md` | How the project is structurally organized |
+| `04-design.md` | How each part of the project is designed |
+| `05-specifications.md` | How each part must behave |
+
+---
+
+## 7. Open Notes
+
+- **`Component & Structure Design` vs `03-architecture.md`.** The boundary is real but manageable: architecture names the modules and their responsibilities; this document names the *design shape* of player animation, monsters, machines, puzzles, and layers. If the two overlap further, the structural parts can be moved to `03-architecture.md` and this document can keep only the design-facing content.
+- **`Models, Diagrams & Prototypes` vs the other groups.** This group is a *medium* for documenting the other four, not a separate design domain. It is kept as its own section because the template asks for it; if it grows, it can be folded into sections 2–4 as sub-parts.
+- **The Spiritfarer reference is deliberately narrow.** Only warmth, color, motion, and depth are borrowed. Any expansion of the reference set (e.g., specific Spiritfarer mechanics, character design patterns) must be recorded in this section before being used as design input.
+- **The 12 puzzle categories** in section 2.6 are the design-facing names. Their exact mapping to `schema.json` is recorded in `05-specifications.md` section 4.7 and is marked *proposed* there; if `schema.json` uses different names, `schema.json` wins and both documents must be updated.
+- **The four felt phases in section 3.5** are an intent statement, not a tested fact. They should be revisited after the first playtest and either confirmed or revised in `07-testing.md`.

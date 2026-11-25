@@ -42,7 +42,12 @@ tidak diambil.
 
 ## Catatan integrasi
 
-`spawn_manager/` (F2) dan framework `puzzles/` (F4) tersedia sebagai paket
-dan terhubung ke katalog konten, tetapi belum dipanggil dari loop utama
-`src/nur_game/game/`. Menghubungkannya mengubah gameplay dan memerlukan
-keputusan desain tersendiri.
+`spawn_manager/` (F2) tersedia sebagai paket dan terhubung ke katalog konten,
+tetapi belum dipanggil dari loop utama `src/nur_game/game/`.
+
+Framework `puzzles/` (F4) kini **terintegrasi** ke gameplay: `Game` memuat
+`PuzzleManager` + 26 puzzle, mendistribusikannya ke wilayah, memanggil
+`update(dt)`, membuka gerbang via `E`, merender gerbang, dan menyimpan/
+memulihkan `puzzle_progress` di checkpoint v4. Mekanik per-komponen (UI
+interaksi individual) masih minimal (solve via E); pengembangan UI interaksi
+lanjutan adalah pekerjaan berikutnya.

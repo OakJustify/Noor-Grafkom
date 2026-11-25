@@ -118,10 +118,11 @@ class Vistas(NurArt):
         screen.blit(self._haze,(0,0))
 
     def draw_player(self,screen,player,camera,illumination,facing,time,velocity=(0,0),grounded=True,animation=None,carried=True):
-        from .wisp import PIVOT, facing_sprite
+        from .wisp import FRAME_SIZE, PIVOT, facing_sprite
         image=facing_sprite(animation.pose,animation.frame,1 if facing>=0 else -1,carried)
-        image=pygame.transform.smoothscale(image,(135,135))
-        pivot=PIVOT[0] if facing>=0 else 103-PIVOT[0]
+        scale=100/FRAME_SIZE[0]
+        image=pygame.transform.smoothscale(image,(100,100))
+        pivot=PIVOT[0] if facing>=0 else (FRAME_SIZE[0]-1-PIVOT[0])
         x,y=player[0]-camera,player[1]
-        pygame.draw.ellipse(screen,(44,66,72),(round(x)-23,round(y)+18,46,9))
-        screen.blit(image,(round(x-pivot*1.3),round(y-PIVOT[1]*1.3-7)))
+        pygame.draw.ellipse(screen,(44,66,72),(round(x)-17,round(y)+14,34,7))
+        screen.blit(image,(round(x-round(pivot*scale)),round(y-round(PIVOT[1]*scale)-5)))

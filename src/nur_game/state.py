@@ -17,11 +17,12 @@ class Stamina:
     amount: float = 1.0
     recovery_delay: float = 0.0
     exhausted: bool = False
+    drain_scale: float = 1.0
 
     def step(self, dt: float, requested: bool, moving: bool, eligible: bool = True) -> bool:
         running = bool(requested and eligible and self.amount > 0 and not self.exhausted)
         if running and moving:
-            self.amount = max(0.0, self.amount - config.STAMINA_DRAIN * dt)
+            self.amount = max(0.0, self.amount - config.STAMINA_DRAIN * self.drain_scale * dt)
             self.recovery_delay = config.STAMINA_RECOVERY_DELAY
             if self.amount <= 1e-8:
                 self.amount = 0.0

@@ -52,13 +52,21 @@ class ColorCycler(PuzzleComponent):
 
     def cycle(self, step: int = 1) -> int:
         self.index = (self.index + step) % len(self.colors)
+        if self.matches():
+            self.notify_solved()
         return self.index
 
     def set_color(self, value: int) -> None:
         self.index = value % len(self.colors)
+        if self.matches():
+            self.notify_solved()
 
     def matches(self, target: int | None = None) -> bool:
         return self.index == (self.target if target is None else target)
+
+    def reset_puzzle(self):
+        super().reset_puzzle()
+        self.index = 0
 
 
 class SigilDetector(PuzzleComponent):
@@ -72,7 +80,13 @@ class SigilDetector(PuzzleComponent):
     def detect(self, color: int) -> bool:
         self.detected = True
         self.last_color = color
+        self.notify_solved()
         return True
+
+    def reset_puzzle(self):
+        super().reset_puzzle()
+        self.detected = False
+        self.last_color = None
 
 
 class SequenceMemory(PuzzleComponent):
@@ -115,6 +129,11 @@ class PressurePlate(PuzzleComponent):
         self.pressed = [False] * max(1, self.plate_count)
         self.hold_time = 0.0
 
+    def reset_puzzle(self):
+        super().reset_puzzle()
+        self.pressed = [False] * max(1, self.plate_count)
+        self.hold_time = 0.0
+
     def set_pressed(self, index: int, value: bool = True) -> None:
         if 0 <= index < len(self.pressed):
             self.pressed[index] = bool(value)
@@ -139,6 +158,10 @@ class PatternMatch(PuzzleComponent):
         self.tile_count = _int(self.params, "tileCount", "tile_count", default=6)
         self.sequence_length = _int(self.params, "sequenceLength", "sequence_length", default=4)
         self.target = list(range(self.sequence_length))
+        self.progress = 0
+
+    def reset_puzzle(self):
+        super().reset_puzzle()
         self.progress = 0
 
     def step(self, tile: int) -> bool:
@@ -201,6 +224,7 @@ class TimeEcho(PuzzleComponent):
             self.timer = max(0.0, self.timer - float(dt))
             if self.timer <= 0:
                 self.recording = False
+                self.notify_solved()
 
 
 class ShadowAligner(PuzzleComponent):
@@ -220,6 +244,10 @@ class ShadowAligner(PuzzleComponent):
     def aligned(self) -> bool:
         return all(abs(v) <= self.tolerance_pixels for v in self.offsets)
 
+    def reset_puzzle(self):
+        super().reset_puzzle()
+        self.aligned_frames = 0
+
     def update(self, dt=0.0):
         if self.aligned():
             self.aligned_frames += 1
@@ -236,6 +264,11 @@ class TimingWindow(PuzzleComponent):
         super().__init__(component_id, params, **kwargs)
         self.window_seconds = _float(self.params, "windowSeconds", "window_seconds", default=0.4)
         self.cue_count = _int(self.params, "cueCount", "cue_count", default=3)
+        self.hits = 0
+        self.phase = 0.0
+
+    def reset_puzzle(self):
+        super().reset_puzzle()
         self.hits = 0
         self.phase = 0.0
 
@@ -264,6 +297,11 @@ class SoundTrigger(PuzzleComponent):
         self.knocks: list[float] = []
         self.timer = 0.0
 
+    def reset_puzzle(self):
+        super().reset_puzzle()
+        self.knocks = []
+        self.timer = 0.0
+
     def knock(self) -> None:
         if not self.knocks or self.timer >= self.cue_gap:
             self.knocks.append(self.timer)
@@ -287,6 +325,10 @@ class SoundMemory(PuzzleComponent):
         self.target = list(range(self.note_count))
         self.input: list[int] = []
 
+    def reset_puzzle(self):
+        super().reset_puzzle()
+        self.input = []
+
     def play_note(self, note: int) -> bool:
         self.input.append(int(note))
         if len(self.input) == len(self.target):
@@ -308,6 +350,10 @@ class MirrorReflector(PuzzleComponent):
         self.angles = [0] * max(1, self.mirror_count)
         self.lit_targets = 0
 
+    def reset_puzzle(self):
+        super().reset_puzzle()
+        self.lit_targets = 0
+
     def rotate(self, index: int, delta: int = 1) -> None:
         if 0 <= index < len(self.angles):
             self.angles[index] = (self.angles[index] + delta) % 4
@@ -323,6 +369,11 @@ class LaserGrid(PuzzleComponent):
 
     def __init__(self, component_id=None, params=None, **kwargs):
         super().__init__(component_id, params, **kwargs)
+        self.crossed = False
+        self.beams = 0
+
+    def reset_puzzle(self):
+        super().reset_puzzle()
         self.crossed = False
         self.beams = 0
 
@@ -347,6 +398,10 @@ class SymbolDecoder(PuzzleComponent):
         self.key = list(range(self.sequence_length))
         self.entered: list[int] = []
 
+    def reset_puzzle(self):
+        super().reset_puzzle()
+        self.entered = []
+
     def enter(self, glyph: int) -> bool:
         self.entered.append(int(glyph))
         if len(self.entered) == self.sequence_length:
@@ -366,6 +421,10 @@ class RoomRotator(PuzzleComponent):
         self.rotation_steps = _int(self.params, "rotationSteps", "rotation_steps", default=4)
         self.step = 0
 
+    def reset_puzzle(self):
+        super().reset_puzzle()
+        self.step = 0
+
     def rotate(self, delta: int = 1) -> None:
         self.step = (self.step + delta) % max(1, self.rotation_steps)
         if self.step == 0:
@@ -378,6 +437,10 @@ class PerspectiveShift(PuzzleComponent):
     def __init__(self, component_id=None, params=None, **kwargs):
         super().__init__(component_id, params, **kwargs)
         self.angle_count = _int(self.params, "angleCount", "angle_count", default=3)
+        self.angle = 0
+
+    def reset_puzzle(self):
+        super().reset_puzzle()
         self.angle = 0
 
     def shift(self, delta: int = 1) -> None:
@@ -405,6 +468,11 @@ class FuelTrade(PuzzleComponent):
         self.notify_failed()
         return False
 
+    def reset_puzzle(self):
+        super().reset_puzzle()
+        self.spent = 0.0
+        self.latch = False
+
     def refund(self) -> float:
         amount = self.spent
         self.spent = 0.0
@@ -418,6 +486,10 @@ class WaterLevel(PuzzleComponent):
     def __init__(self, component_id=None, params=None, **kwargs):
         super().__init__(component_id, params, **kwargs)
         self.water_levels = _int(self.params, "waterLevels", "water_levels", default=3)
+        self.level = 0
+
+    def reset_puzzle(self):
+        super().reset_puzzle()
         self.level = 0
 
     def raise_level(self, amount: int = 1) -> None:
@@ -439,6 +511,10 @@ class WindCurrent(PuzzleComponent):
         self.fans = [0] * max(1, self.fan_count)
         self.gust_timer = 0.0
 
+    def reset_puzzle(self):
+        super().reset_puzzle()
+        self.gust_timer = 0.0
+
     def aim(self, index: int, angle: int) -> None:
         if 0 <= index < len(self.fans):
             self.fans[index] = int(angle)
@@ -447,6 +523,7 @@ class WindCurrent(PuzzleComponent):
         self.gust_timer += float(dt)
         if self.gust_timer >= self.gust_seconds:
             self.notify_solved()
+            self.gust_timer = 0.0
 
 
 class EnvironmentalCombo(PuzzleComponent):

@@ -30,7 +30,8 @@ class PersistenceMixin:
               "finale":{**self.boss.snapshot(),"taken":[n for n,e in enumerate(self.boss.echoes) if e['taken']]} if self.boss else None,
               "props":[{"position":list(c.body.position),"velocity":list(c.body.velocity),"angle":c.body.angle}
                        for c in self.world.crates],
-              "open_paths":[i for i,g in self.world.gates.items() if g['open']]}
+              "open_paths":[i for i,g in self.world.gates.items() if g['open']],
+              "puzzle_progress":{pid:p.save_state() for pid,p in self.puzzle_manager.puzzles.items()}}
         try:
             config.SAVE_PATH.parent.mkdir(parents=True,exist_ok=True)
             temp=config.SAVE_PATH.with_suffix('.tmp')
@@ -188,9 +189,14 @@ class PersistenceMixin:
             for n,echo in enumerate(self.boss.echoes):
                 echo['taken']=n in finale['taken']
             self.boss.local.done=finale['done']
+        puzzle_progress=saved.get('puzzle_progress',{})
+        if isinstance(puzzle_progress,dict):
+            for pid,state in puzzle_progress.items():
+                if pid in self.puzzle_manager.puzzles:
+                    self.puzzle_manager.puzzles[pid].load_state(state)
         self.state='ending' if finale and finale['done'] else 'playing'
         self.player_animation=WispAnimation()
-        self.camera=max(0,min(WORLD_WIDTH-960,x-403))
+        self.camera=max(0,min(WORLD_WIDTH-960,x-288))
         self.accumulator=0
         self.death_timer=0
         self.pending_action=self.pending_shift=False

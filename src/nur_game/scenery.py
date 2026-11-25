@@ -79,19 +79,19 @@ def scenery_tile(plane, chunk, seed, forest):
         for slot,x in enumerate((105,280,465,650,830)):
             ground=449
             kind=(chunk+slot)%5
-            if kind==0:  # Table, 108×56; no walls or building facades.
-                art.rect((143,129,104),(x-52,ground-54,104,9),radius=2)
-                art.rect((112,115,101),(x-44,ground-45,6,45))
-                art.rect((112,115,101),(x+38,ground-45,6,45))
-                art.ellipse((184,169,134),(x-10,ground-68,21,14))
-                art.rect((181,164,130),(x-8,ground-69,17,12),radius=2)
+            if kind==0:  # Table; props are intentionally compact (layer 3).
+                art.rect((143,129,104),(x-39,ground-40,78,7),radius=2)
+                art.rect((112,115,101),(x-33,ground-34,5,34))
+                art.rect((112,115,101),(x+29,ground-34,5,34))
+                art.ellipse((184,169,134),(x-8,ground-51,16,11))
+                art.rect((181,164,130),(x-6,ground-52,13,9),radius=2)
             elif kind==1:
-                sapling(art,x,ground,108)
+                sapling(art,x,ground,80)
             elif kind==2:
-                art.rect((130,137,112),(x-28,ground-45,56,9),radius=2)
-                art.rect((111,121,107),(x-24,ground-36,5,36))
-                art.rect((111,121,107),(x+19,ground-36,5,36))
-                art.rect((139,146,118),(x-27,ground-79,54,27),radius=3)
+                art.rect((130,137,112),(x-21,ground-34,42,7),radius=2)
+                art.rect((111,121,107),(x-18,ground-27,4,27))
+                art.rect((111,121,107),(x+14,ground-27,4,27))
+                art.rect((139,146,118),(x-20,ground-60,40,20),radius=3)
                 for dx in (-21,21):
                     art.line((112,127,111),(x+dx,ground-55),(x+dx,ground-35),3)
             elif kind==3:

@@ -1,0 +1,242 @@
+{
+  "kind": "accelerated input-only live Pymunk playtest, not human wall-clock play",
+  "completed": true,
+  "gameplay_seconds": 1146.2,
+  "active_input_seconds": 1143.725,
+  "distance_pixels": 201550.3,
+  "quest_steps_solved": 144,
+  "reality_shifts": 92,
+  "sprint_seconds": 0.0,
+  "exhaustions": 0,
+  "sprint_policy": "walking only; no Shift",
+  "waiting_policy": "no reading delays, no idle padding; known solutions and maximum normal speed",
+  "execution_seconds": 8.164,
+  "error": null,
+  "rooms": [
+    {
+      "room": 1,
+      "seconds": 7.992
+    },
+    {
+      "room": 2,
+      "seconds": 8.683
+    },
+    {
+      "room": 3,
+      "seconds": 9.383
+    },
+    {
+      "room": 4,
+      "seconds": 8.717
+    },
+    {
+      "room": 5,
+      "seconds": 45.608
+    },
+    {
+      "room": 6,
+      "seconds": 40.583
+    },
+    {
+      "room": 7,
+      "seconds": 48.842
+    },
+    {
+      "room": 8,
+      "seconds": 47.933
+    },
+    {
+      "room": 9,
+      "seconds": 51.667
+    },
+    {
+      "room": 10,
+      "seconds": 55.458
+    },
+    {
+      "room": 11,
+      "seconds": 40.033
+    },
+    {
+      "room": 12,
+      "seconds": 56.108
+    },
+    {
+      "room": 13,
+      "seconds": 18.667
+    },
+    {
+      "room": 14,
+      "seconds": 47.933
+    },
+    {
+      "room": 15,
+      "seconds": 49.292
+    },
+    {
+      "room": 16,
+      "seconds": 46.142
+    },
+    {
+      "room": 17,
+      "seconds": 55.842
+    },
+    {
+      "room": 18,
+      "seconds": 48.125
+    },
+    {
+      "room": 19,
+      "seconds": 52.025
+    },
+    {
+      "room": 20,
+      "seconds": 47.933
+    },
+    {
+      "room": 21,
+      "seconds": 18.942
+    },
+    {
+      "room": 22,
+      "seconds": 40.475
+    },
+    {
+      "room": 23,
+      "seconds": 46.867
+    },
+    {
+      "room": 24,
+      "seconds": 39.55
+    },
+    {
+      "room": 25,
+      "seconds": 48.833
+    },
+    {
+      "room": 26,
+      "seconds": 47.933
+    },
+    {
+      "room": 27,
+      "seconds": 50.65
+    },
+    {
+      "room": 28,
+      "seconds": 54.933
+    },
+    {
+      "room": 29,
+      "seconds": 11.05
+    }
+  ],
+  "captures": [],
+  "simulation": {
+    "state": "ending",
+    "room": 29,
+    "room_name": "YANG MENYEBUT NAMA",
+    "time": 1146.2,
+    "camera": 640.0,
+    "lantern": {
+      "capacity": 0.25,
+      "charge": 0.2165,
+      "collections": 3,
+      "deaths": 0,
+      "carried": true
+    },
+    "memory": {
+      "found": [
+        "key",
+        "letter",
+        "recipe"
+      ],
+      "false": [
+        "key",
+        "letter"
+      ],
+      "candles": 0,
+      "truth": 0
+    },
+    "narrative": {
+      "elapsed": 1146.2,
+      "anchor_index": 3,
+      "stage": 3,
+      "line": "Kau kembali lebih awal dari biasanya.",
+      "shown": [
+        "Itu bukan nama kami. Itu nama yang kauberikan.",
+        "Rumah ini lebih sunyi dari biasanya.",
+        "Kau sudah memberitahuku. Dua kali. Mungkin tiga.",
+        "Jamnya berhenti, tapi terus berjalan.",
+        "Kau tidak pernah menyalakan lilin itu.",
+        "Itu bukan nama kami. Itu nama yang kauberikan.",
+        "Ibu menyuruhmu pulang. Atau aku?",
+        "Wajah di foto itu berubah setiap kau berkedip.",
+        "Jamnya berhenti, tapi terus berjalan.",
+        "Kau tidak pernah menyalakan lilin itu.",
+        "Rumah ini lebih sunyi dari biasanya.",
+        "Kau kembali lebih awal dari biasanya."
+      ]
+    },
+    "physics": {
+      "chapter": 29,
+      "time": 11.05,
+      "player": [
+        1080.69,
+        375.15
+      ],
+      "velocity": [
+        0.0,
+        0.0
+      ],
+      "grounded": true,
+      "gravity": 1,
+      "gravity_remaining": 0.0,
+      "water_surface": null,
+      "water_active": false,
+      "water_transferred_area": 0.0,
+      "cover_open": false,
+      "cover_fraction": 0.0,
+      "rope_distance": null,
+      "gate_open": false,
+      "gate_fraction": 0.0,
+      "grab_kind": "",
+      "dead": false,
+      "complete": false,
+      "crates": [],
+      "sprinting": false,
+      "stamina": {
+        "amount": 1.0,
+        "recovery_delay": 0.0,
+        "exhausted": false
+      }
+    },
+    "player_animation": {
+      "pose": "idle",
+      "frame": 3
+    },
+    "quest": null,
+    "journal_entries": 147,
+    "play_seconds": 1146.2,
+    "threats": {
+      "active": 2,
+      "positions": [
+        [
+          410.7,
+          425.0
+        ],
+        [
+          1490.9,
+          425.0
+        ]
+      ],
+      "repelled": 0
+    },
+    "boss": {
+      "phase": 2,
+      "echoes": 3,
+      "presses": 3,
+      "shards": 0,
+      "done": true
+    }
+  }
+}

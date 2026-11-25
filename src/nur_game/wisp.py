@@ -1,7 +1,7 @@
 """Cloaked wisp artwork and time-based animation, independent of gameplay physics.
 
-Four eight-frame sets share a fixed pivot: hovering idle, soft walking glide,
-forward-leaning running glide and a non-looping, velocity-synchronised jump.
+Six eight-frame sets share a fixed pivot: idle, walk, run, jump, glide, and
+focus. Jump is non-looping and velocity-synchronised; the others loop.
 """
 
 from __future__ import annotations

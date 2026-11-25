@@ -3,6 +3,72 @@
 Catatan perubahan bersifat kronologis. Angka hasil pengujian dirinci di
 `07-testing.md` dan `docs/verification/`.
 
+## 2026-11-25 — Perbaikan UI (card buttons, mouse, navigasi)
+
+- Menu kini menggunakan **card buttons** (rounded rect + border + highlight)
+  alih-alih teks polos; hover via mouse didukung.
+- Navigasi keyboard (\u2191/\u2193 + Enter) dan klik mouse berfungsi.
+- Warna lebih netral (veil gelap, border wax, highlight halus) — tidak lagi
+  terlihat generik.
+
+## 2026-11-25 — Perbaikan UI (menu, pause, settings, difficulty)
+
+- Menu utama: Mulai, Lanjutkan, Kesulitan, Pengaturan, Keluar dengan navigasi
+  Atas/Bawah + Enter, tampilan veil + judul bersih.
+- Layar kesulitan: Mudah/Sedang/Sulit dengan deskripsi; diterapkan ke
+  `lantern.drain_multiplier` dan `stamina.drain_scale`.
+- Pengaturan: toggle suara (Nyala/Mati) dari menu dan dari pause.
+- Pause: Lanjut, Pengaturan, Ulangi ruangan, Menu utama; Esc lanjut.
+- UI dibuat lebih minimalis (veil, spacing konsisten, highlight warna wax).
+- `Stamina` mendapat `drain_scale` (default 1.0).
+
+## 2026-11-25 — Integrasi F4 puzzle ke gameplay
+
+- `Game` kini memuat `PuzzleManager` dan 26 puzzle dari katalog saat start;
+  26 puzzle didistribusikan ke 29 wilayah (`region_puzzle`).
+- `Puzzle.update(dt)` dipanggil tiap frame untuk puzzle wilayah aktif.
+- `E` dekat gerbang puzzle menyelesaikan puzzle (notify_solved semua komponen
+  non-gate) dan membuka gerbang; jurnal dicatat.
+- Gerbang puzzle dirender di presentation (hijau = selesai, krem = terkunci)
+  dengan label "E · PUZZLE".
+- Save/load v4 menyimpan & memulihkan `puzzle_progress`.
+- `--no-save`/`persist=False` tetap menonaktifkan penulisan save.
+
+## 2026-11-25 — Perbaikan framework puzzle (F4)
+
+- `PuzzleManager.save_progress()` kini menulis file JSON saat `save_key` berakhiran
+  `.json`, tanpa mensyaratkan `save_path` di constructor (bug: file tidak pernah
+  ditulis).
+- Komponen yang sebelumnya tidak pernah memanggil `notify_solved()` kini
+  menyelesaikan diri: `ColorCycler`, `SigilDetector`, `TimeEcho`.
+- `reset_puzzle()` ditambahkan pada komponen yang punya state akumulatif:
+  `ColorCycler`, `SigilDetector`, `PressurePlate`, `PatternMatch`,
+  `ShadowAligner`, `TimingWindow`, `SoundTrigger`, `SoundMemory`,
+  `MirrorReflector`, `LaserGrid`, `SymbolDecoder`, `RoomRotator`,
+  `PerspectiveShift`, `FuelTrade`, `WaterLevel`, `WindCurrent`.
+- `WindCurrent.gust()` mereset timer setelah selesai agar bisa dipicu ulang.
+
+## 2026-11-25 — Penyesuaian visual (FOV, skala karakter, layer 3) + review docs
+
+- Kamera kini mengikuti pemain dengan lead 0.30× lebar layar (dari 0.42×) agar
+  lebih banyak dunia terlihat ke depan; `load_save` disesuaikan (403 → 288 px).
+- Sprite pemain diskalakan 135×135 → 100×100 px di `vistas.draw_player`.
+- Prop layer 3 (meja, sapling, bangku, pot, dll.) di `scenery.py` diperkecil
+  ~25%; layer 2 (gameplay) tidak berubah (kontrak fisika).
+- `04-design.md` diperbarui dengan catatan art direction (camera lead, skala
+  karakter, skala prop layer 3).
+- Review dokumen: implementasi sesuai spec (254 tes lulus, smoke OK, validate OK).
+  Perbaikan kecil: docstring `wisp.py` menyebut "empat set" padahal ada enam set
+  animasi (idle, walk, run, jump, glide, focus).
+
+- Kamera kini mengikuti pemain dengan lead 0.30× lebar layar (dari 0.42×) agar
+  lebih banyak dunia terlihat ke depan; `load_save` disesuaikan (403 → 288 px).
+- Sprite pemain diskalakan 135×135 → 100×100 px di `vistas.draw_player`.
+- Prop layer 3 (meja, sapling, bangku, pot, dll.) di `scenery.py` diperkecil
+  ~25%; layer 2 (gameplay) tidak berubah (kontrak fisika).
+- `04-design.md` diperbarui dengan catatan art direction (camera lead, skala
+  karakter, skala prop layer 3).
+
 ## 2026-11-25 — Modularisasi per tanggung jawab
 
 - `puzzles.py`, `game.py`, `engine.py`, `art.py`, `audio.py`,
