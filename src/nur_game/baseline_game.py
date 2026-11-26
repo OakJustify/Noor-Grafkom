@@ -129,16 +129,16 @@ class Game:
         constraints = PuzzleConstraints(
             level_width=self.world.level.width if self.world else config.SIZE[0],
             level_height=config.SIZE[1],
-            spawn_x=self.world.player.position.x if self.world else config.SIZE[0] * 0.2,
-            spawn_y=self.world.player.position.y if self.world else config.SIZE[1] * 0.8,
+            spawn_x=self.world.player.position.x if self.world and self.world.player else config.SIZE[0] * 0.2,
+            spawn_y=self.world.player.position.y if self.world and self.world.player else config.SIZE[1] * 0.8,
         )
         generate_chapter_puzzles(self.puzzle_manager, chapter_index, constraints)
         # Procedural obstacles (port from v6).
         obs_constraints = GenConstraints(
             level_width=self.world.level.width if self.world else config.SIZE[0],
             level_height=config.SIZE[1],
-            spawn_x=self.world.player.position.x if self.world else config.SIZE[0] * 0.2,
-            spawn_y=self.world.player.position.y if self.world else config.SIZE[1] * 0.8,
+            spawn_x=self.world.player.position.x if self.world and self.world.player else config.SIZE[0] * 0.2,
+            spawn_y=self.world.player.position.y if self.world and self.world.player else config.SIZE[1] * 0.8,
         )
         generate_chapter_layout(self.obstacle_manager, chapter_index, obs_constraints)
 

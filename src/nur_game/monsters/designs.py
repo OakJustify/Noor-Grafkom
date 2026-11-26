@@ -143,7 +143,6 @@ def _body_centipede(art: Ink, design: MonsterDesign, x: int, y: int, wave: float
             art.line(design.body_color, (dx, sy), (dx + side * 10, sy + 26), 4)
             art.line(design.rim_color, (dx + side * 10, sy + 26), (dx + side * 18, sy + 20), 2)
     art.line(design.body_color, (x + 86, y - 38), (x + 112, y - 58), 3)
-    art.ellipse(design.light_color, (x + 87, y - 34, 8, 5))
 
 
 def _body_winged(art: Ink, design: MonsterDesign, x: int, y: int, wave: float) -> None:
@@ -156,8 +155,6 @@ def _body_winged(art: Ink, design: MonsterDesign, x: int, y: int, wave: float) -
         art.line(design.rim_color, (x + side * 10, y - 88), (x + side * 88, y - 122 - wave * 22), 2)
         art.line(design.body_color, (x + side * 4, y - 56), (x + side * 22, y - 26), 5)
     art.ellipse(design.body_color, (x - 16, y - 104, 32, 34))
-    art.ellipse(design.light_color, (x - 8, y - 95, 6, 5))
-    art.ellipse(design.light_color, (x + 4, y - 95, 6, 5))
 
 
 def _body_hunched(art: Ink, design: MonsterDesign, x: int, y: int, wave: float) -> None:
@@ -174,7 +171,6 @@ def _body_hunched(art: Ink, design: MonsterDesign, x: int, y: int, wave: float) 
         ])
     art.line(design.body_color, (x - 56, y - 68), (x - 96, y - 106 + wave * 14), 7)
     art.line(design.rim_color, (x - 50, y - 64), (x - 18, y - 78), 2)
-    art.ellipse(design.light_color, (x + 50, y - 66, 9, 5))
     art.poly(design.body_color, [(x + 30, y - 78), (x + 25, y - 112), (x + 46, y - 82)])
 
 
@@ -192,7 +188,6 @@ def _body_vine(art: Ink, design: MonsterDesign, x: int, y: int, wave: float) -> 
         for n in range(3):
             art.line(design.body_color, (x, y - 20), (x + side * (42 + n * 20), y - 5 - n * 4), 6)
     art.ellipse((15, 22, 37), (x - 10, y - 166, 22, 36))
-    art.ellipse(design.light_color, (x - 5, y - 154, 10, 4))
 
 
 def _body_orb(art: Ink, design: MonsterDesign, x: int, y: int, wave: float) -> None:
@@ -223,41 +218,81 @@ _BODY_RENDERERS = (
 )
 
 
+@dataclass(frozen=True)
+class _BodyAnchor:
+    """Attachment points for one body plan, relative to its ground origin."""
+
+    eye: tuple[int, int]
+    eye_span: int
+    horn: tuple[int, int]
+    wing: tuple[int, int]
+    tail: tuple[int, int]
+    tail_dir: int
+    spike: tuple[int, int]
+
+
+_BODY_ANCHORS: tuple[_BodyAnchor, ...] = (
+    # blob: low round body, face near the top of the mass
+    _BodyAnchor((0, -50), 18, (0, -74), (0, -45), (0, -20), -1, (0, -72)),
+    # biped: tall torso with a dark head at y-184..y-128
+    _BodyAnchor((0, -160), 10, (0, -190), (0, -155), (0, -120), -1, (0, -165)),
+    # bell: broad hanging bell with a glowing mouth around y-96
+    _BodyAnchor((0, -136), 16, (0, -192), (0, -132), (0, -52), 1, (0, -182)),
+    # centipede: head at the right tip, body along y-28
+    _BodyAnchor((88, -38), 6, (88, -44), (0, -45), (-80, -28), -1, (0, -45)),
+    # winged: built-in wings, face at y-104..y-70
+    _BodyAnchor((0, -92), 8, (0, -104), (0, -92), (0, -45), -1, (0, -70)),
+    # hunched: head on the right shoulder at x+50, y-66
+    _BodyAnchor((44, -68), 7, (38, -80), (0, -80), (-55, -50), -1, (0, -78)),
+    # vine: tall trunk with a face at y-166..y-130
+    _BodyAnchor((0, -154), 8, (0, -190), (0, -150), (0, -20), 1, (0, -170)),
+    # orb: ring body with a mouth near its centre
+    _BodyAnchor((0, -95), 14, (0, -126), (0, -66), (0, -10), 1, (0, -120)),
+)
+
+
 def _accessories(art: Ink, design: MonsterDesign, x: int, y: int, wave: float) -> None:
+    anchor = _BODY_ANCHORS[design.body % len(_BODY_ANCHORS)]
     if design.has_horns:
+        hx, hy = x + anchor.horn[0], y + anchor.horn[1]
         for side in (-1, 1):
             art.poly(design.accent_color, [
-                (x + side * 14, y - 96),
-                (x + side * 26, y - 132),
-                (x + side * 8, y - 112),
+                (hx + side * 14, hy),
+                (hx + side * 26, hy - 36),
+                (hx + side * 8, hy - 16),
             ])
     if design.has_wings and design.body not in (4,):
+        wx, wy = x + anchor.wing[0], y + anchor.wing[1]
         for side in (-1, 1):
             art.poly(design.accent_color, [
-                (x + side * 18, y - 78),
-                (x + side * 86, y - 128 - wave * 18),
-                (x + side * 72, y - 58),
+                (wx + side * 18, wy),
+                (wx + side * 86, wy - 50 - wave * 18),
+                (wx + side * 72, wy + 20),
             ], 1)
     if design.has_tail:
-        points = [(x, y - 20)]
-        for n in range(5):
-            points.append((x - 24 + n * 9, y - 26 - n * 14 + wave * (3 if n % 2 else -3)))
+        tx, ty = x + anchor.tail[0], y + anchor.tail[1]
+        points = [(tx, ty)]
+        for n in range(1, 6):
+            points.append((tx + anchor.tail_dir * n * 11,
+                           ty - 6 - n * 13 + wave * (3 if n % 2 else -3)))
         for i in range(len(points) - 1):
             art.line(design.body_color, points[i], points[i + 1], max(2, 7 - i))
     if design.has_spikes:
+        sx, sy = x + anchor.spike[0], y + anchor.spike[1]
         for n in range(design.limb_count):
-            dx = x - 48 + n * (96 // max(1, design.limb_count - 1))
+            dx = sx - 48 + n * (96 // max(1, design.limb_count - 1))
             art.poly(design.accent_color, [
-                (dx - 4, y - 62),
-                (dx, y - 84),
-                (dx + 4, y - 62),
+                (dx - 4, sy),
+                (dx, sy - 22),
+                (dx + 4, sy),
             ])
 
 
 def _eyes(art: Ink, design: MonsterDesign, x: int, y: int, body: int) -> None:
-    eye_y = y - (82 if body in (1, 5) else 58 if body in (2, 4, 7) else 48)
-    span = 18 if design.eye_count > 1 else 0
-    start = x - span * (design.eye_count - 1) / 2.0
+    anchor = _BODY_ANCHORS[body % len(_BODY_ANCHORS)]
+    eye_x, eye_y = x + anchor.eye[0], y + anchor.eye[1]
+    span = anchor.eye_span if design.eye_count > 1 else 0
+    start = eye_x - span * (design.eye_count - 1) / 2.0
     for i in range(design.eye_count):
         ex = int(start + i * span)
         art.ellipse(design.light_color, (ex - 4, eye_y - 3, 8, 6))
