@@ -8,8 +8,6 @@ import pygame
 
 from .. import config
 from ..continuum import REGIONS
-from ..obstacle import ObstacleManager
-from ..puzzle import PuzzleManager
 from .ui import UIMixin
 
 

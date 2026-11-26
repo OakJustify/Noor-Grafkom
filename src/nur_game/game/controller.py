@@ -15,7 +15,8 @@ from ..encounters import EncounterDirector
 from ..engine import DT
 from ..light import LivingLantern
 from ..physics import NurInput
-from ..puzzles import PuzzleManager as LegacyPuzzleManager, load_puzzle_catalog
+from ..puzzles import PuzzleManager as LegacyPuzzleManager
+from ..puzzles import load_puzzle_catalog
 from ..refuges import INWARD, RefugeBook
 from ..sanity.core import SanityManager
 from ..sanity.effects import HallucinationAudio, HallucinationVisuals
@@ -57,7 +58,7 @@ class Game(PersistenceMixin, PresentationMixin, PrototypeGame):
         self.region_puzzle={}
         for i, spec in enumerate(specs):
             region=i % len(REGIONS)
-            self.region_puzzle[region]=self.puzzle_manager.puzzles[spec["id"]]
+            self.region_puzzle[region]=self.legacy_puzzle_manager.puzzles[spec["id"]]
         self.camera=max(0,self.world.player.position.x-config.SIZE[0]*.30)
         self.last_refuge=self.room
         self.menu_index=0

@@ -17,7 +17,7 @@ from .audio import Audio
 from .boss import AlzheimerBoss
 from .engine import DT, Input
 from .levels import NUR_LEVELS, room_count
-from .obstacle import ObstacleManager
+from .obstacle import GenConstraints, ObstacleManager, generate_chapter_layout
 from .physics import NurInput, NurWorld
 from .puzzle import PuzzleConstraints, PuzzleManager, generate_chapter_puzzles
 from .quests import quest_for
@@ -133,6 +133,14 @@ class Game:
             spawn_y=self.world.player.position.y if self.world else config.SIZE[1] * 0.8,
         )
         generate_chapter_puzzles(self.puzzle_manager, chapter_index, constraints)
+        # Procedural obstacles (port from v6).
+        obs_constraints = GenConstraints(
+            level_width=self.world.level.width if self.world else config.SIZE[0],
+            level_height=config.SIZE[1],
+            spawn_x=self.world.player.position.x if self.world else config.SIZE[0] * 0.2,
+            spawn_y=self.world.player.position.y if self.world else config.SIZE[1] * 0.8,
+        )
+        generate_chapter_layout(self.obstacle_manager, chapter_index, obs_constraints)
 
     def _player_xy(self) -> tuple[float, float]:
         position = self.world.player.position
