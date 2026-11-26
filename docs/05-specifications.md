@@ -158,7 +158,20 @@ Modules F2–F4 are packages with one file per responsibility; all public names 
 
 ### 1.11 Checkpoint
 
-`SAVE_PATH = saves/nur-v4.json`, separate from v3. State saved: global position, puzzles, perception, moved crates, upkeep, ribbons, stamina, lantern placement, sanity, and finale progress. `--no-save` disables all writes.
+`SAVE_PATH = saves/nur-v4.json`, separate from v3. State saved: global position, difficulty, puzzles, perception, moved crates, upkeep, ribbons, stamina, lantern placement, sanity, and finale progress. `--no-save` disables all writes.
+
+### 1.12 Interface and Menus
+
+The interface is a warm-paper system (Alegreya/Carlito, cream sheets, ink, brass) with the following states: `menu`, `difficulty`, `settings`, `playing`, `paused`, `pause_settings`, `journal`, `ending`.
+
+- **Main menu** — Mulai perjalanan, Lanjutkan, Kesulitan, Pengaturan, Keluar. Mouse hover and click work; `↑`/`↓` and `Enter` work; `Esc` quits from the menu.
+- **New journey** — choosing Mulai opens the difficulty screen, then starts at region 1 with the chosen difficulty. Choosing Kesulitan from the menu only changes the setting and returns to the menu.
+- **Difficulty** — mudah / sedang / sulit, selected with `←`/`→` or the mouse, applied immediately. Factors: 0.7 / 1.0 / 1.4 on `LivingLantern.difficulty_multiplier` and `Stamina.drain_scale`.
+- **Settings** — sound toggle (Nyala/Mati) and Kembali, reachable from the main menu and from pause. Sound is global: `M` toggles it in any screen.
+- **Pause** — `Esc` opens it; Lanjutkan, Pengaturan, Ulangi ruangan, Menu utama. `R` retries, `S` opens pause settings, `Q` returns to the menu. Gameplay, lantern drain and stamina drain are suspended.
+- **Journal** — `J` opens the paper atlas; `←`/`→` pages; `J` or `Esc` closes.
+- **Layout contract** — clickable rectangles are defined once in `game/ui/layout.py` and shared by rendering and input, so mouse and keyboard always target the same rows.
+- **Checkpoint** — the selected difficulty is saved with the v4 checkpoint and applied after `load_save()`.
 
 ---
 
@@ -174,8 +187,11 @@ Modules F2–F4 are packages with one file per responsibility; all public names 
 | `E` | Kindle a wick station once; retrieve reserve kindling at zero charge |
 | `Q` | Edge-triggered toggle of global perception |
 | `H` | Toggle hallucinations (F3) |
+| `J` | Open/close the atlas journal; `←`/`→` pages while open |
 | `M` | Mute continuous audio channels and one-shots |
-| `Esc` / pause | Pause gameplay and drain |
+| `Esc` / pause | Pause gameplay and drain; from the menu it quits, from the journal it closes |
+| Mouse | Hover highlights a menu row; left click activates it (menu, difficulty, settings, pause, pause settings) |
+| `↑`/`↓` or `←`/`→` + `Enter` | Keyboard menu navigation and activation |
 | `--no-save` (CLI) | Disable all save writes |
 | `--headless`, `--frames N`, `--mute`, `--report PATH` (CLI) | Headless run controls (see 2.4) |
 
@@ -205,7 +221,7 @@ Validation commands and their outputs:
 
 ### 2.5 Save File
 
-`SAVE_PATH` is `saves/nur-v4.json`. The file contains exactly the state listed in section 1.11. Old v4 ribbon inventory is read from its **legacy save key**; new saves do not contain character state. V1–V3 saves remain with v3. Pilots use `persist=False`.
+`SAVE_PATH` is `saves/nur-v4.json`. The file contains exactly the state listed in section 1.11, including `difficulty` (`easy`/`medium`/`hard`). Old v4 ribbon inventory is read from its **legacy save key**; new saves do not contain character state. V1–V3 saves remain with v3. Pilots use `persist=False`.
 
 ---
 

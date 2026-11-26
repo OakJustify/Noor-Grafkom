@@ -10,7 +10,9 @@ from ..continuum import REGIONS, WORLD_WIDTH, ContinuousWorld, region_at
 from ..encounters import EncounterDirector
 from ..light import LivingLantern
 from ..refuges import RefugeBook
-from ..sanity import HallucinationAudio, PhantomDirector, SanityManager
+from ..sanity.core import SanityManager
+from ..sanity.effects import HallucinationAudio
+from ..sanity.phantoms import PhantomDirector
 from ..state import Memory, Stamina
 from ..story import FRAGMENTS
 from ..wisp import WispAnimation
@@ -21,6 +23,7 @@ class PersistenceMixin:
         if not self.persist or not isinstance(self.lantern,LivingLantern):
             return
         data={"version":4,"seed":self.seed,"room":self.room,"position":list(self._player_xy()),
+              "difficulty":self.difficulty,
               "quests":self.world.progress(),"lantern":self.lantern.snapshot(),
               "stamina":self.stamina.snapshot(),"refuges":self.refuges.snapshot(),
               "journal":self.journal,"last_refuge":self.last_refuge,"play_seconds":self.play_seconds,
@@ -112,7 +115,10 @@ class PersistenceMixin:
             if not isinstance(found,list) or not set(found)<={f.key for f in FRAGMENTS}:
                 return False
             props=saved.get('props',[])
-            if not isinstance(props,list) or len(props) not in (0,2):
+            if not isinstance(props,list):
+                return False
+            difficulty=saved.get('difficulty','medium')
+            if difficulty not in ('easy','medium','hard'):
                 return False
             for prop in props:
                 pos=prop['position']; vel=prop['velocity']; angle=prop['angle']
@@ -164,6 +170,8 @@ class PersistenceMixin:
         self.lantern.recoveries=counts['recoveries']
         self.planted=tuple(planted) if planted else None
         self.lantern.carried=self.planted is None
+        self.difficulty=difficulty
+        self._apply_difficulty()
         self.refuges=RefugeBook(visited=visited,threads=threads,delivered=delivered)
         self.memory=Memory()
         self.memory.found=set(found)
@@ -207,7 +215,7 @@ class PersistenceMixin:
         return True
 
     def snapshot(self):
-        return {"version":4,"state":self.state,"region":self.room+1,"region_name":REGIONS[self.room].source.name,
+        return {"version":4,"state":self.state,"difficulty":self.difficulty,"region":self.room+1,"region_name":REGIONS[self.room].source.name,
                 "world_width":WORLD_WIDTH,"transitions":self.transitions,"camera":round(self.camera,2),
                 "lantern":self.lantern.snapshot(),"stamina":self.stamina.snapshot(),"sanity":self.sanity.snapshot(),
                 "phantoms":self.phantoms.snapshot(),"physics":self.world.snapshot(),

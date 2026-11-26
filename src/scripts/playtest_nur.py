@@ -16,7 +16,7 @@ from nur_game.engine import DT, Input
 import pygame
 from nur_game.baseline_game import Game  # Retained room-based reference pilot, not the v4 campaign.
 from nur_game.physics import NurInput
-from nur_game.hallucinations import HallucinationState
+from nur_game.sanity import HallucinationState
 
 
 class SlicePilot:

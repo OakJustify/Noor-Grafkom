@@ -13,6 +13,19 @@ di [09-decisions.md](09-decisions.md).
 | F3 | Hallucination & sanity system | `done` | 2026-11 | `src/nur_game/sanity/`, tombol H, HUD, save/load |
 | F4 | Puzzle framework & 20+ implementations | `done` | 2026-11 | `src/nur_game/puzzles/` (22 komponen) |
 
+## Status UI
+
+UI v4 sudah dirombak menjadi sistem **kertas hangat** (referensi bahasa desain:
+Spiritfarer, Game UI Database id 1238; tanpa menyalin aset):
+
+- `src/nur_game/game/ui/` memisahkan layout, tekstur/paper chrome, layar menu,
+  dan overlay (HUD/jurnal/caption).
+- Menu utama, kesulitan (mudah/sedang/sulit), pengaturan, pause, dan pause
+  settings dapat diklik dengan mouse dan dinavigasi dengan keyboard.
+- Kesulitan memakai `LivingLantern.difficulty_multiplier` + `Stamina.drain_scale`
+  dan ikut tersimpan di checkpoint.
+- HUD dirampingkan menjadi tag wilayah/jarak + satu bar bawah.
+
 ## Arah yang dipilih
 
 Opsi **1 — adaptasi ke Python/Pygame v4** dipilih dan sudah dikerjakan.

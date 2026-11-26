@@ -1,9 +1,10 @@
 """Twenty-four authored memory chapters: four acts with six puzzle families each."""
 
-from .geometry import Level, Rect
 from dataclasses import replace
+
+from .geometry import Level, Rect
 from .quests import QuestNode, QuestPlan
-from .hallucinations import HallucinationPlan
+from .sanity import HallucinationPlan
 
 CHAPTERS = (
     ("KEBUN AMBANG", "garden", "relay", "Lampu di kebun padam bukan karena ditinggalkan. Seseorang menyimpan sumbunya untukmu."),

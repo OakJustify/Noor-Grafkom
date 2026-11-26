@@ -153,7 +153,7 @@ class PuzzleManager:
         }
         key = save_key if save_key is not None else "default"
         self._progress[str(key)] = data
-        if str(key).endswith(".json"):
+        if self.save_path is not None and str(key).endswith(".json"):
             path = Path(key)
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(json.dumps(data, indent=2, sort_keys=True), encoding="utf-8")

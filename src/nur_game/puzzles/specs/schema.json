@@ -1,0 +1,123 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "NUR Puzzle Catalog Schema",
+  "type": "object",
+  "required": ["puzzles"],
+  "properties": {
+    "puzzles": {
+      "type": "array",
+      "minItems": 20,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "category",
+          "difficulty",
+          "description",
+          "requiredComponents",
+          "prefabDependencies",
+          "variantParams",
+          "unlockCondition",
+          "failureState"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^puzzle_\\d{3}$",
+            "description": "Unique identifier: puzzle_001, puzzle_002, etc."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 64,
+            "description": "Human-readable puzzle name"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "ColorLogic",
+              "SequenceMemory",
+              "PressurePlate",
+              "ShadowAlignment",
+              "SoundTrigger",
+              "MirrorReflection",
+              "SymbolDecoding",
+              "TimingWindow",
+              "SpatialReasoning",
+              "ResourceTrade",
+              "Environmental",
+              "MemoryPalace"
+            ],
+            "description": "Puzzle mechanic category"
+          },
+          "difficulty": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5,
+            "description": "Difficulty rating 1-5"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 10,
+            "description": "One-sentence description of the puzzle mechanic"
+          },
+          "requiredComponents": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "enum": [
+                "ColorCycler",
+                "SigilDetector",
+                "GateLock",
+                "SequenceMemory",
+                "PressurePlate",
+                "ShadowAligner",
+                "SoundTrigger",
+                "MirrorReflector",
+                "SymbolDecoder",
+                "TimingWindow",
+                "RoomRotator",
+                "FuelTrade",
+                "WaterLevel",
+                "WindCurrent",
+                "MemoryPalace",
+                "LaserGrid",
+                "WeightBalance",
+                "PatternMatch",
+                "TimeEcho",
+                "PerspectiveShift",
+                "SoundMemory",
+                "EnvironmentalCombo"
+              ]
+            },
+            "description": "Component class names (must match F4 implementations)"
+          },
+          "prefabDependencies": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Prefab names needed in scene for this puzzle"
+          },
+          "variantParams": {
+            "type": "object",
+            "description": "Procedural variation parameters (camelCase keys, snake_case in code)",
+            "additionalProperties": {
+              "type": ["number", "string", "boolean"]
+            }
+          },
+          "unlockCondition": {
+            "type": "string",
+            "description": "Human-readable win condition"
+          },
+          "failureState": {
+            "type": "string",
+            "description": "Human-readable failure consequence"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

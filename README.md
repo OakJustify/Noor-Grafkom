@@ -38,7 +38,12 @@ Save v4 berada di `saves/nur-v4.json`, terpisah dari save v3.
 | E saat padam | Bara cadangan dan kembali ke stasiun terakhir |
 | J | Atlas/jurnal; ←/→ mengganti halaman |
 | M | Mute/unmute semua suara |
-| Esc | Pause; R kembali ke tempat istirahat terakhir |
+| Esc | Pause (Lanjutkan, Pengaturan, Ulangi ruangan, Menu utama) |
+
+**Menu.** UI memakai kartu dan panel kertas: arahkan mouse lalu klik, atau
+gunakan ↑/↓ (←/→ di layar kesulitan) dan Enter. Esc kembali/keluar. Layar
+kesulitan (mudah/sedang/sulit), pengaturan suara, dan pause semuanya bisa
+diakses dari menu utama; pilihan kesulitan ikut tersimpan di checkpoint.
 
 ## Yang berubah dari v3
 

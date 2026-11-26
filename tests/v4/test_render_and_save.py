@@ -8,6 +8,7 @@ import pytest
 from nur_game import config
 from nur_game.continuum import REGIONS
 from nur_game.game import main
+from nur_game.light import LivingLantern
 
 
 def digest(image):
@@ -85,6 +86,27 @@ def test_v4_checkpoint_roundtrip_retains_care_light_perception_and_global_locati
     assert game.world.crates[0].body.position.x==530
 
 
+def test_difficulty_scales_drain_and_survives_roundtrip(game,tmp_path,monkeypatch):
+    monkeypatch.setattr(config,'SAVE_PATH',tmp_path/'nur-v4.json')
+    game.difficulty='hard'
+    game._apply_difficulty()
+    assert game.lantern.difficulty_multiplier==1.4
+    assert game.stamina.drain_scale==1.4
+    game.persist=True
+    game._save()
+    assert game.load_save()
+    assert game.difficulty=='hard'
+    assert game.lantern.difficulty_multiplier==1.4
+    assert game.stamina.drain_scale==1.4
+
+
+def test_difficulty_multiplier_changes_lantern_drain():
+    easy=LivingLantern(); easy.difficulty_multiplier=.7; easy.charge=1.0
+    hard=LivingLantern(); hard.difficulty_multiplier=1.4; hard.charge=1.0
+    easy.step(1.0); hard.step(1.0)
+    assert hard.charge < easy.charge
+
+
 def test_finale_checkpoint_remembers_specific_echoes_and_completed_ending(game,tmp_path,monkeypatch):
     monkeypatch.setattr(config,'SAVE_PATH',tmp_path/'nur-v4.json')
     game.start(28)
@@ -135,6 +157,7 @@ def test_v4_windowed_launch_has_a_live_display_and_handles_quit_without_saving(m
     ('refuges',{'visited':[99],'threads':[],'delivered':[]}),
     ('props',[{'position':[float('nan'),431],'velocity':[0,0],'angle':0}]*2),
     ('open_paths',[4,4]),('seed',float('inf')),('last_refuge',float('inf')),
+    ('difficulty','impossible'),
 ])
 def test_bad_v4_checkpoints_are_rejected_without_mutating_live_game(game,tmp_path,monkeypatch,field,value):
     monkeypatch.setattr(config,'SAVE_PATH',tmp_path/'nur-v4.json')

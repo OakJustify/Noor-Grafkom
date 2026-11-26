@@ -9,8 +9,15 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from functools import lru_cache
+from typing import TYPE_CHECKING
 
-import pygame
+if TYPE_CHECKING:
+    import pygame
+else:
+    try:
+        import pygame
+    except ImportError:
+        pygame = None  # type: ignore
 
 from .engine import JUMP_SPEED
 from .illustration import Ink

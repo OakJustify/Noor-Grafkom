@@ -5,8 +5,15 @@ from __future__ import annotations
 import math
 import random
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
-import pygame
+if TYPE_CHECKING:
+    import pygame
+else:
+    try:
+        import pygame
+    except ImportError:
+        pygame = None  # type: ignore
 
 from ..encounters import creature_sprite
 

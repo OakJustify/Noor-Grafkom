@@ -7,6 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 
 SIZE = (960, 540)
+VIRTUAL_SIZE = SIZE
 FPS = 60
 
 TITLE = "NUR · The Long Way Home"

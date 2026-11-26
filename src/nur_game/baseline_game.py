@@ -7,8 +7,6 @@ import hashlib
 import json
 import math
 import os
-import sys
-import time
 from pathlib import Path
 
 import pygame
@@ -17,14 +15,14 @@ from . import config
 from .art import NurArt
 from .audio import Audio
 from .boss import AlzheimerBoss
-from .levels import NUR_LEVELS, room_count
 from .engine import DT, Input
+from .levels import NUR_LEVELS, room_count
 from .physics import NurInput, NurWorld
+from .quests import quest_for
+from .sanity import HallucinationState
 from .state import Lantern, Memory, Narrative, Stamina
 from .story import CUTSCENES, FRAGMENTS, OKIR_EPILOGUE
 from .wisp import WispAnimation
-from .quests import quest_for
-from .hallucinations import HallucinationState
 
 FALSE_KEYS = frozenset({"key", "letter"})
 EVENT_SOUNDS = {
@@ -310,9 +308,8 @@ class Game:
                 self.start()
             elif key == pygame.K_ESCAPE:
                 self.running = False
-            elif key == pygame.K_c:
-                if not self.load_save():
-                    self._say("Belum ada checkpoint yang bisa dibuka.")
+            elif key == pygame.K_c and not self.load_save():
+                self._say("Belum ada checkpoint yang bisa dibuka.")
             return
         if self.state == "ending":
             if key == pygame.K_RETURN:

@@ -14,6 +14,12 @@ from .monsters import (
     _walkable,
     line_of_sight,
 )
+from .monsters.designs import (
+    MonsterDesign,
+    creature_sprite_for_design,
+    design_seed_for,
+    generate_monster_design,
+)
 
 BESTIARY = (
     ("PENYAPU", .85, 78, 0, 20), ("PELANGKAH", .72, 142, 1, 90),
@@ -133,9 +139,19 @@ class Encounter:
     animator: MonsterAnimator = field(default_factory=MonsterAnimator)
     ai: MonsterAI = field(default_factory=MonsterAI)
     flee: MonsterFleeBehavior = field(default_factory=MonsterFleeBehavior)
+    design_seed: int = field(default=0, init=False)
+    _design: MonsterDesign | None = field(default=None, init=False, repr=False)
 
     def __post_init__(self):
         self.ai.reset(self.home)
+        if self.design_seed == 0:
+            self.design_seed = design_seed_for(self.kind, self.home)
+
+    @property
+    def design(self) -> MonsterDesign:
+        if self._design is None:
+            self._design = generate_monster_design(self.design_seed)
+        return self._design
 
 
 class EncounterDirector:
@@ -239,8 +255,9 @@ class EncounterDirector:
             x = c.x - camera
             if c.visible < 0.02 or not -200 < x < screen.get_width() + 200:
                 continue
-            image = c.animator.sprite(c.kind)
-            scale = (.65,.95,1.05,.74,.76,.88,1.15,.76)[c.kind]
+            design = c.design
+            image = creature_sprite_for_design(design, c.animator.frame(), c.animator.facing_right)
+            scale = (.65,.95,1.05,.74,.76,.88,1.15,.76)[c.kind] * design.scale
             image = pygame.transform.smoothscale(image, (round(240 * scale), round(270 * scale)))
             # A creature is a solid shape, not a translucent scenery smear.
             screen.blit(image, (round(x - 120 * scale), round(c.y+35 - 235 * scale)))
@@ -255,4 +272,6 @@ class EncounterDirector:
                  "unlocked":sorted(BESTIARY[k][0] for k in self.unlocked),
                  "elapsed":round(self.elapsed,3),"population":len(self.creatures),
                  "fleeing":sum(c.ai.state == MonsterState.FLEE for c in self.creatures),
-                 "facing_left":sum(not c.animator.facing_right for c in self.creatures)}
+                 "facing_left":sum(not c.animator.facing_right for c in self.creatures),
+                 "states":{state.value:sum(c.ai.state == state for c in self.creatures) for state in MonsterState},
+                 "designs":sorted({c.design_seed for c in self.creatures if c.visible > 0.5})}

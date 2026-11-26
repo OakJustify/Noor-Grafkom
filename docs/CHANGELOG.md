@@ -3,6 +3,62 @@
 Catatan perubahan bersifat kronologis. Angka hasil pengujian dirinci di
 `07-testing.md` dan `docs/verification/`.
 
+## 2026-11-25 — Penyempurnaan UI dan verifikasi penuh
+
+- Veil menu kini benar-benar menutup dunia: gradien + vignette dibuat di
+  resolusi rendah lalu diperbesar, dekorasi digambar di lapisan terpisah agar
+  alpha tidak saling menimpa. Tepi layar tidak lagi transparan.
+- Sudut kartu terpilih tidak lagi sian; aksennya kuningan hangat
+  (`206, 172, 108`).
+- Tata letak: kartu kesulitan digeser turun agar garis dashed tidak menabrak
+  bayangan kartu; hint pengaturan dipindah ke dalam panel (bukan menggantung
+  di bawahnya).
+- Cache teks dipecah per baris dan dibatasi 800 entri, sehingga string dinamis
+  (jarak, timer) tidak membengkak tanpa batas.
+- Cache font, kertas, glow, dan bayangan dipakai ulang; layar menu hanya
+  melakukan beberapa blit per frame.
+- Caption kematian tidak lagi menimpa layar menu/pause; hanya tampil saat
+  bermain, pause, atau pause settings.
+- Tes UI baru: klik Mulai → kesulitan → mulai di region 1, pause/pause
+  settings, toggle mute.
+- `python -m pytest -q`: **260 passed** (semua tes v4 + regression NUR).
+- Paket UI dipecah agar tiap berkas <200 baris: `theme` (palet), `ink`
+  (tipografi), `texture` (grain/bayangan), `chrome` (kartu/panel/jahitan),
+  `icons` (ikon/toggle), `panels` (pengaturan/pause); `paper.py` menjadi
+  fasad `PaperMixin`.
+
+## 2026-11-25 — UI ulang: kertas hangat ala Spiritfarer
+
+- Referensi bahasa desain: entri Spiritfarer di Game UI Database
+  (`gameData.php?id=1238`) — kertas krem, tinta gelap, aksen kuningan, garis
+  jahitan tangan, tipografi serif. Tidak ada aset dari situs yang disalin;
+  semua tekstur, border, ikon, dan panel dibuat prosedural di Pygame.
+- Paket baru `src/nur_game/game/ui/`:
+  - `layout.py` — satu sumber kebenaran untuk rect yang digambar dan diklik;
+  - `paper.py` — tekstur kertas, border hand-cut, jahitan, ikon, toggle;
+  - `menu.py` — menu utama, kesulitan, pengaturan, pause (panel kertas);
+  - `overlay.py` — HUD ramping, atlas jurnal kertas, caption catatan.
+- Menu utama: judul besar + 5 kartu kertas; hover/klik mouse dan keyboard
+  (↑/↓ + Enter). Kartu terpilih mendapat glow dan tepi kuningan.
+- Layar kesulitan: tiga kartu bergambar (matahari/lentera/badai), status
+  "DIPAKAI", navigasi ←/→ atau klik.
+- Pengaturan & pause: panel kertas dengan baris ikon, toggle suara kuningan,
+  dan shortcut Esc/R/S/Q.
+- Jurnal: halaman atlas kertas penuh dengan peta wilayah, penanda pemain,
+  dan dua entri per halaman.
+- HUD: tag wilayah, tag jarak, baris quest opsional, dan satu bar ramping
+  berisi cahaya/napas/akal — menggantikan dua slab gelap penuh lebar.
+- Caption (notis, kematian, boss) menjadi catatan kertas; peringatan
+  "CAHAYA PADAM" dipindah ke atas agar tidak menutupi area bermain.
+- Perbaikan alur: "Mulai perjalanan" kini benar-benar memulai game setelah
+  memilih kesulitan (sebelumnya kembali ke menu tanpa pernah start); mulai
+  baru selalu dari region 1.
+- Kesulitan kini memakai `LivingLantern.difficulty_multiplier` (0.7/1.0/1.4)
+  agar tidak ditimpa `SanityManager`; disimpan di checkpoint dan dipulihkan.
+- Tes baru: roundtrip kesulitan, pengaruh multiplier pada drain, penolakan
+  checkpoint dengan nilai kesulitan tidak valid, dan alur UI (klik Mulai →
+  kesulitan → mulai di region 1, pause/pause settings, toggle mute).
+
 ## 2026-11-25 — Perbaikan UI (card buttons, mouse, navigasi)
 
 - Menu kini menggunakan **card buttons** (rounded rect + border + highlight)

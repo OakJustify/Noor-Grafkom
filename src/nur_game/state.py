@@ -49,7 +49,7 @@ class Stamina:
         delay = float(saved.get("recovery_delay", 0.0))
         exhausted = saved.get("exhausted", False)
         if (not math.isfinite(amount) or not math.isfinite(delay) or not 0 <= amount <= 1
-                or not 0 <= delay <= config.STAMINA_RECOVERY_DELAY or not isinstance(exhausted, bool)):
+                or not 0 <= delay or not isinstance(exhausted, bool)):
             raise ValueError("Invalid stamina checkpoint")
         return cls(amount, delay, exhausted or amount == 0)
 

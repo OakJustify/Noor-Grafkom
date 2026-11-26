@@ -269,11 +269,26 @@ No GPU shader is claimed. Grading is CPU-side by design — it keeps the pipelin
 
 ### 4.5 Interface
 
-- **HUD** — lantern charge, stamina, sanity.
-- **Journal / atlas (`J`)** — pages navigated with `←` / `→`.
-- **Pause** — stops gameplay and stops lantern drain.
-- **Controls** — listed in the repository `README.md`.
-- **Inward voice label** — always `NUR · DALAM HATI`.
+The interface is **warm paper on a night veil**, using the Spiritfarer entry in the Game UI Database (`gameuidatabase.com/gameData.php?id=1238`) as a design reference: cream sheets, dark ink, a single brass accent, stitched hand-cut borders and literary serif type. No image or asset from that site is copied; the paper, borders, icons and textures are generated in code.
+
+**Palette.** Paper `#E9DDC5`, ink `#2F2921`, brass `#B08542`, night `#0A1017`. The world stays almost monochrome; the interface does not introduce competing hues.
+
+**Type.** Alegreya for titles, card names and panel headers; Carlito for descriptions, hints and HUD labels. Text is ink on paper, cream on the night veil.
+
+**Screens.** A small state machine covers `menu`, `difficulty`, `settings`, `playing`, `paused`, `pause_settings`, `journal` and `ending`:
+
+- **Main menu** — a large `NUR` title with a thin brass rule over a dimmed world, plus five paper cards: start, continue, difficulty, settings and quit. `↑`/`↓` or the mouse moves the highlight; `Enter` or a click activates it; `Esc` leaves. The selected card lifts on a soft glow and carries a brass edge.
+- **Difficulty** — three illustrated paper cards (sun, lantern, storm) for mudah/sedang/sulit, chosen with `←`/`→` or the mouse. The active card is stamped `DIPAKAI`.
+- **Settings** — a single paper panel with a brass sound toggle and a back row. Available from the main menu and from pause.
+- **Pause** — a paper panel titled `ISTIRAHAT`: resume, settings, retry the room and return to the main menu. Lantern and stamina drain stop while paused.
+- **Journal / atlas (`J`)** — a full-page paper atlas: region thread, player marker, visited refuges, two entries per page, `←`/`→` paging.
+- **Captions** — notices, death reasons and boss lines are small paper notes rather than dark bars.
+
+**HUD.** A small region tag at top left, a distance tag at top right, an optional quest line beneath it, and one slim bottom bar with lantern charge, stamina, perception/ribbon state and sanity. The bar uses small caps and thin gauges; no full-width dark slab.
+
+**Input and layout.** Menu rectangles live in `game/ui/layout.py` and are shared by `controller.py` (hover, click, keyboard) and `menu.py` / `panels.py` (drawing), so a button cannot be drawn somewhere the player cannot click. Mouse hover moves the highlight; every row is also reachable by keyboard.
+
+**Difficulty contract.** Easy ×0.7, medium ×1.0, hard ×1.4, applied to `LivingLantern.difficulty_multiplier` and `Stamina.drain_scale`. The selection is written to the v4 checkpoint and restored by `load_save()`.
 
 ### 4.6 Audio Design
 

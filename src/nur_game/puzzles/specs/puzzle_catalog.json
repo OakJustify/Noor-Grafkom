@@ -1,0 +1,354 @@
+{
+  "$schema": "schema.json",
+  "puzzles": [
+    {
+      "id": "puzzle_001",
+      "name": "Lantern Color Match",
+      "category": "ColorLogic",
+      "difficulty": 1,
+      "description": "Player must match lantern color to wall sigil by cycling through colors (R/G/B) via interaction.",
+      "requiredComponents": ["ColorCycler", "SigilDetector", "GateLock"],
+      "prefabDependencies": ["Sigil_Gate", "ColorPedestal"],
+      "variantParams": {
+        "colorCount": 3,
+        "sequenceLength": 1,
+        "timeLimit": 0
+      },
+      "unlockCondition": "All sigils matched simultaneously",
+      "failureState": "Sigils reset, minor sanity drain"
+    },
+    {
+      "id": "puzzle_002",
+      "name": "Sequence Memory",
+      "category": "SequenceMemory",
+      "difficulty": 2,
+      "description": "Player must remember and repeat a sequence of button presses shown by flashing lights.",
+      "requiredComponents": ["SequenceMemory", "GateLock"],
+      "prefabDependencies": ["SequencePanel", "GateLock"],
+      "variantParams": {
+        "sequenceLength": 4,
+        "repeatCount": 1,
+        "showDuration": 2.0
+      },
+      "unlockCondition": "Target sequence replayed without an error",
+      "failureState": "Sequence reshuffles; one sanity drain"
+    },
+    {
+      "id": "puzzle_003",
+      "name": "Pressure Plate Chamber",
+      "category": "PressurePlate",
+      "difficulty": 2,
+      "description": "Multiple pressure plates must be held simultaneously (player + objects) to open gate.",
+      "requiredComponents": ["PressurePlate", "GateLock"],
+      "prefabDependencies": ["PressurePlate", "MovableCrate", "GateLock"],
+      "variantParams": {
+        "plateCount": 3,
+        "holdSeconds": 2.0,
+        "requirePlayerOnPlate": true
+      },
+      "unlockCondition": "All plates held for required duration",
+      "failureState": "Plates reset, gate relocks"
+    },
+    {
+      "id": "puzzle_004",
+      "name": "Shadow Alignment",
+      "category": "ShadowAlignment",
+      "difficulty": 3,
+      "description": "Player positions lantern to cast shadow matching a target silhouette on wall.",
+      "requiredComponents": ["ShadowAligner", "GateLock"],
+      "prefabDependencies": ["ShadowWall", "LanternHolder", "GateLock"],
+      "variantParams": {
+        "silhouetteCount": 1,
+        "tolerancePixels": 6,
+        "requireHoldFrames": 3
+      },
+      "unlockCondition": "Shadow matches silhouette for 3 consecutive frames",
+      "failureState": "Shadow distorts, minor sanity drain"
+    },
+    {
+      "id": "puzzle_005",
+      "name": "Sound Trigger",
+      "category": "SoundTrigger",
+      "difficulty": 2,
+      "description": "Player must knock/clap in rhythm with audio cues to activate mechanism.",
+      "requiredComponents": ["SoundTrigger", "GateLock"],
+      "prefabDependencies": ["ResonantBell", "GateLock"],
+      "variantParams": {
+        "cueCount": 3,
+        "cueGap": 0.8,
+        "tolerance": 0.2
+      },
+      "unlockCondition": "All cues matched within tolerance",
+      "failureState": "Sequence resets, bell rings discordantly"
+    },
+    {
+      "id": "puzzle_006",
+      "name": "Mirror Reflection",
+      "category": "MirrorReflection",
+      "difficulty": 3,
+      "description": "Rotate mirrors to redirect a light beam from source to target receptor.",
+      "requiredComponents": ["MirrorReflector", "GateLock"],
+      "prefabDependencies": ["LightSource", "Mirror", "TargetReceptor", "GateLock"],
+      "variantParams": {
+        "mirrorCount": 3,
+        "targetCount": 1,
+        "rotationSteps": 4
+      },
+      "unlockCondition": "Beam reaches all targets",
+      "failureState": "Mirrors fog up, beam scatters"
+    },
+    {
+      "id": "puzzle_007",
+      "name": "Symbol Decoder",
+      "category": "SymbolDecoding",
+      "difficulty": 3,
+      "description": "Translate glyph sequence using scattered clues, input via rotating dials.",
+      "requiredComponents": ["SymbolDecoder", "GateLock"],
+      "prefabDependencies": ["GlyphDial", "ClueTablet", "GateLock"],
+      "variantParams": {
+        "glyphCount": 4,
+        "sequenceLength": 3,
+        "clueCount": 3
+      },
+      "unlockCondition": "Correct glyph sequence entered",
+      "failureState": "Dials spin randomly, one sanity drain"
+    },
+    {
+      "id": "puzzle_008",
+      "name": "Timing Window",
+      "category": "TimingWindow",
+      "difficulty": 2,
+      "description": "Press key in sync with visual/audio cues (rhythm game style).",
+      "requiredComponents": ["TimingWindow", "GateLock"],
+      "prefabDependencies": ["RhythmBeacon", "GateLock"],
+      "variantParams": {
+        "windowSeconds": 0.4,
+        "cueCount": 4,
+        "bpm": 120
+      },
+      "unlockCondition": "All cues hit within timing window",
+      "failureState": "Rhythm breaks, beacon dims"
+    },
+    {
+      "id": "puzzle_009",
+      "name": "Room Rotator",
+      "category": "SpatialReasoning",
+      "difficulty": 3,
+      "description": "Rotate entire room 90-degree increments; gravity shifts, new paths open.",
+      "requiredComponents": ["RoomRotator", "GateLock"],
+      "prefabDependencies": ["RotatingRoom", "GravityAnchor", "GateLock"],
+      "variantParams": {
+        "rotationSteps": 4,
+        "gravityShiftDelay": 0.5
+      },
+      "unlockCondition": "Room rotated to correct orientation (step 0)",
+      "failureState": "Room spins violently, minor sanity drain"
+    },
+    {
+      "id": "puzzle_010",
+      "name": "Fuel Trade",
+      "category": "ResourceTrade",
+      "difficulty": 2,
+      "description": "Spend lantern fuel to unlock path; refunded on failure if param set.",
+      "requiredComponents": ["FuelTrade", "GateLock"],
+      "prefabDependencies": ["FuelAltar", "GateLock"],
+      "variantParams": {
+        "fuelCost": 0.25,
+        "refundOnFailure": true
+      },
+      "unlockCondition": "Fuel spent, gate unlocks",
+      "failureState": "Fuel refunded (if enabled), altar rejects offering"
+    },
+    {
+      "id": "puzzle_011",
+      "name": "Water Level Control",
+      "category": "Environmental",
+      "difficulty": 3,
+      "description": "Raise/lower water to float platforms, reveal submerged paths.",
+      "requiredComponents": ["WaterLevel", "GateLock"],
+      "prefabDependencies": ["WaterChamber", "FloatPlatform", "PumpValve", "GateLock"],
+      "variantParams": {
+        "waterLevels": 3,
+        "raiseSpeed": 1.0,
+        "floatThreshold": 2
+      },
+      "unlockCondition": "Water at max level, all platforms floating",
+      "failureState": "Water drains, platforms sink"
+    },
+    {
+      "id": "puzzle_012",
+      "name": "Wind Current",
+      "category": "Environmental",
+      "difficulty": 2,
+      "description": "Aim fans to create air currents that push player/objects to target.",
+      "requiredComponents": ["WindCurrent", "GateLock"],
+      "prefabDependencies": ["Fan", "WindTunnel", "GateLock"],
+      "variantParams": {
+        "fanCount": 2,
+        "gustSeconds": 2.0,
+        "angleSteps": 8
+      },
+      "unlockCondition": "Sustained gust reaches target for duration",
+      "failureState": "Fans stall, wind dies"
+    },
+    {
+      "id": "puzzle_013",
+      "name": "Memory Palace",
+      "category": "MemoryPalace",
+      "difficulty": 3,
+      "description": "Briefly reveal hidden objects; player must recall and touch all locations.",
+      "requiredComponents": ["MemoryPalace", "GateLock"],
+      "prefabDependencies": ["HiddenObject", "RevealTrigger", "GateLock"],
+      "variantParams": {
+        "objectCount": 4,
+        "revealSeconds": 2.0,
+        "recallTimeLimit": 10.0
+      },
+      "unlockCondition": "All hidden objects touched after reveal",
+      "failureState": "Objects re-hide, locations reshuffle"
+    },
+    {
+      "id": "puzzle_014",
+      "name": "Laser Grid",
+      "category": "SpatialReasoning",
+      "difficulty": 3,
+      "description": "Redirect lasers with prisms to hit targets; avoid crossing beams.",
+      "requiredComponents": ["LaserGrid", "GateLock"],
+      "prefabDependencies": ["LaserEmitter", "Prism", "Target", "GateLock"],
+      "variantParams": {
+        "emitterCount": 2,
+        "prismCount": 3,
+        "targetCount": 2
+      },
+      "unlockCondition": "All targets lit, no beams crossed",
+      "failureState": "Laser overload, prisms crack"
+    },
+    {
+      "id": "puzzle_015",
+      "name": "Weight Balance",
+      "category": "ResourceTrade",
+      "difficulty": 2,
+      "description": "Place objects on scale platforms to match target weight distribution.",
+      "requiredComponents": ["WeightBalance", "GateLock"],
+      "prefabDependencies": ["BalanceScale", "WeightSet", "GateLock"],
+      "variantParams": {
+        "weightSteps": 3,
+        "tolerance": 0.1,
+        "stabilityTime": 1.0
+      },
+      "unlockCondition": "All scales balanced within tolerance for 1 second",
+      "failureState": "Scales tip, weights scatter"
+    },
+    {
+      "id": "puzzle_016",
+      "name": "Pattern Match",
+      "category": "SequenceMemory",
+      "difficulty": 2,
+      "description": "Step on floor tiles in specific order to match displayed pattern.",
+      "requiredComponents": ["PatternMatch", "GateLock"],
+      "prefabDependencies": ["PatternTile", "PatternDisplay", "GateLock"],
+      "variantParams": {
+        "tileCount": 6,
+        "sequenceLength": 4,
+        "showDuration": 3.0
+      },
+      "unlockCondition": "Correct tile sequence completed",
+      "failureState": "Tiles reset, pattern changes"
+    },
+    {
+      "id": "puzzle_017",
+      "name": "Time Echo",
+      "category": "TimingWindow",
+      "difficulty": 3,
+      "description": "Record player actions, then replay as ghost to hold plates simultaneously.",
+      "requiredComponents": ["TimeEcho", "PressurePlate", "GateLock"],
+      "prefabDependencies": ["EchoPedestal", "PressurePlate", "GateLock"],
+      "variantParams": {
+        "echoSeconds": 6.0,
+        "plateCount": 2,
+        "recordDuration": 5.0
+      },
+      "unlockCondition": "Ghost holds plates while player activates final switch",
+      "failureState": "Echo fades, plates reset"
+    },
+    {
+      "id": "puzzle_018",
+      "name": "Perspective Shift",
+      "category": "SpatialReasoning",
+      "difficulty": 3,
+      "description": "Change camera angle (2.5D) to align platforms that connect at specific view.",
+      "requiredComponents": ["PerspectiveShift", "GateLock"],
+      "prefabDependencies": ["PerspectiveAnchor", "ShiftPlatform", "GateLock"],
+      "variantParams": {
+        "angleCount": 3,
+        "transitionTime": 0.5
+      },
+      "unlockCondition": "Platforms aligned at correct angle (0)",
+      "failureState": "View snaps back, platforms separate"
+    },
+    {
+      "id": "puzzle_019",
+      "name": "Sound Memory",
+      "category": "MemoryPalace",
+      "difficulty": 3,
+      "description": "Memorize and replay a melodic sequence by interacting with chimes.",
+      "requiredComponents": ["SoundMemory", "GateLock"],
+      "prefabDependencies": ["ChimeSet", "SequencePlayer", "GateLock"],
+      "variantParams": {
+        "noteCount": 5,
+        "octaveRange": 1,
+        "playbackSpeed": 1.0
+      },
+      "unlockCondition": "Exact melodic sequence replayed",
+      "failureState": "Chimes discord, sequence resets"
+    },
+    {
+      "id": "puzzle_020",
+      "name": "Environmental Combo",
+      "category": "Environmental",
+      "difficulty": 4,
+      "description": "Chain reaction: light candle -> melt ice -> water flows -> vine grows -> climb.",
+      "requiredComponents": ["EnvironmentalCombo", "GateLock"],
+      "prefabDependencies": ["Candle", "IceBlock", "WaterSource", "VineSeed", "ClimbPoint", "GateLock"],
+      "variantParams": {
+        "chainLength": 5,
+        "stageDelay": 2.0
+      },
+      "unlockCondition": "All chain stages completed in order",
+      "failureState": "Chain breaks at current stage, resets to start"
+    },
+    {
+      "id": "puzzle_021",
+      "name": "Color Logic Grid",
+      "category": "ColorLogic",
+      "difficulty": 3,
+      "description": "Match lantern color to multiple sigils in sequence; each match rotates next sigil.",
+      "requiredComponents": ["ColorCycler", "SigilDetector", "GateLock"],
+      "prefabDependencies": ["MultiSigilGate", "ColorPedestal", "GateLock"],
+      "variantParams": {
+        "colorCount": 4,
+        "sequenceLength": 3,
+        "rotationStep": 1
+      },
+      "unlockCondition": "All sigils matched in correct order",
+      "failureState": "Sigils de-sync, minor sanity drain"
+    },
+    {
+      "id": "puzzle_022",
+      "name": "Weight Balance Advanced",
+      "category": "ResourceTrade",
+      "difficulty": 3,
+      "description": "Multi-scale puzzle: balance weights across 3 scales with shared weight pool.",
+      "requiredComponents": ["WeightBalance", "GateLock"],
+      "prefabDependencies": ["TripleScale", "SharedWeightPool", "GateLock"],
+      "variantParams": {
+        "weightSteps": 4,
+        "tolerance": 0.05,
+        "stabilityTime": 2.0,
+        "sharedPool": true
+      },
+      "unlockCondition": "All three scales balanced simultaneously",
+      "failureState": "Weights return to pool, scales reset"
+    }
+  ]
+}

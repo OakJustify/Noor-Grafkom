@@ -7,8 +7,15 @@ import math
 from collections import deque
 from dataclasses import dataclass
 from functools import lru_cache
+from typing import TYPE_CHECKING
 
-import pygame
+if TYPE_CHECKING:
+    import pygame
+else:
+    try:
+        import pygame
+    except ImportError:
+        pygame = None  # type: ignore
 
 from ..geometry import Rect
 from .. import config

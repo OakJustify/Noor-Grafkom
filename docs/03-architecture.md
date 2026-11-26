@@ -29,6 +29,13 @@ This document adapts the retained NUR v4 architecture notes into the six-section
 ### 2.2 Game Orchestration
 
 - **`src/nur_game/game/`** — top-level game loop, scene orchestration, and glue between subsystems. Owns the continuous controller.
+- **`src/nur_game/game/ui/`** — the warm-paper interface package:
+  - `layout.py` holds every clickable rectangle so drawing and hit-testing cannot drift apart;
+  - `theme.py` holds the palette; `ink.py` the type; `texture.py` grain, shadows and glow; `chrome.py` stitched cards, panels and rules; `icons.py` line icons and toggles; `paper.py` re-exports them as one `PaperMixin`;
+  - `menu.py` draws the main menu and difficulty cards;
+  - `panels.py` draws the settings and pause screens;
+  - `overlay.py` draws the HUD, atlas journal and paper captions.
+  `presentation.py` only orchestrates the world; menu state and mouse/keyboard input stay in `controller.py`.
 
 ### 2.3 Content and World Data
 

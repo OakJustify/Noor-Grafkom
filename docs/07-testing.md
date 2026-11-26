@@ -65,7 +65,7 @@ A fifth, non-blocking layer exists:
 
 - Run command: `.venv-nur/bin/python -m pytest -q` from the v4 root.
 - Two test trees are active: `tests/v4/` (continuous controller and content catalog) and `tests/nur/` (retained room-based contract via `baseline_game`).
-- **Latest run: 254 passed** with both trees. The **earlier reported figure was 228 passed** at the time `verification/tests.txt` was captured, before the folder cleanup and modularization; both numbers are for the standalone, NPC-free controller.
+- **Latest run: 260 passed** with both trees. The **earlier reported figure was 228 passed** at the time `verification/tests.txt` was captured, before the folder cleanup and modularization; both numbers are for the standalone, NPC-free controller.
 - Tests use pytest temporary save paths. **They never touch the player's actual `saves/nur-v4.json`.**
 
 Coverage areas (from the verification report, mapped to `05-specifications.md` sections):
@@ -77,7 +77,8 @@ Coverage areas (from the verification report, mapped to `05-specifications.md` s
 | Machines | Five lethal types, warning before slam, real spike-clearing jump, quiet steam window, rendered pendulum position, retry persistence | 1.5, 3.4 |
 | Monsters | Eight cumulative forms, one warning/attack cycle per form, carried-lantern cancellation, zero-charge immunity, placed-radius protection | 1.6, 3.3 |
 | Stations, lantern, darkness | One-use stations, ribbon inventory, stamina/glide, gradual darkness, full blackout, non-softlocking recovery | 1.7, 3.2 |
-| Persistence | Save/load round trips, monster unlock persistence, finite/range/type checks, no-save launcher | 1.11, 5.3, 5.6 |
+| Persistence | Save/load round trips, difficulty restoration, monster unlock persistence, finite/range/type checks, no-save launcher | 1.11, 5.3, 5.6 |
+| Interface and menus | Start → difficulty → region 1, mouse hover/click rows, pause and pause settings, sound toggle, atlas paging | 1.12, 2.1 |
 | Endgame and audio | Final encounter, audio/mute, six action sets | 1.7, 4.6 |
 | Campaign | Complete input-only campaign, all eight forms observed, ≥15 active minutes | 1.6, 4.1 |
 
@@ -321,7 +322,7 @@ A requirement without a test case is **not accepted** — it is open work for Ph
 | NFR-01 | Runtime probe (evidence); **no locked 60 fps claim** |
 | NFR-02 | **Open** — cross-platform compatibility not yet established |
 | NFR-03, NFR-04 | Visual capture review |
-| NFR-05 | 254 passed; campaign aborts on death/stall |
+| NFR-05 | 260 passed; campaign aborts on death/stall |
 | NFR-06 | Offline; no network calls |
 | NFR-07 | Ruff (targeted); modular package layout |
 | NFR-08 | Visual capture review; AC-16 |
@@ -332,7 +333,7 @@ A requirement without a test case is **not accepted** — it is open work for Ph
 | AC-06, AC-07 | Visual capture review; source inspection |
 | AC-09 | Runtime probe (evidence, not guarantee) |
 | AC-10 | Offline |
-| AC-11 | 254 passed; no softlock in campaign |
+| AC-11 | 260 passed; no softlock in campaign |
 | AC-12 | Visual capture review at 960×540 |
 | AC-13 | Documentation (Phase 5) |
 | AC-14 | This document; `05-specifications.md` |
@@ -341,7 +342,7 @@ A requirement without a test case is **not accepted** — it is open work for Ph
 
 ### 5.3 Acceptance criteria — status
 
-- **Met:** 254 tests passed; smoke passes; campaign exceeds 15 active minutes; all 29 stations visited; all 28 region changes preserve the Pymunk space; 0 deaths, 0 blackout recoveries in both routes.
+- **Met:** 260 tests passed; smoke passes; campaign exceeds 15 active minutes; all 29 stations visited; all 28 region changes preserve the Pymunk space; 0 deaths, 0 blackout recoveries in both routes.
 - **Met with caveat:** runtime timing (fixtures, not a locked 60 fps claim).
 - **Open:** cross-platform (NFR-02); subjective human playtest (out of scope for the revision, see section 1.5); documentation completeness (Phase 5).
 
@@ -359,7 +360,7 @@ None for critical paths. If a test fails, the merge is blocked until it passes o
 
 | Result | Value | Source |
 |---|---|---|
-| Tests passed (current) | **254** | `pytest -q` from v4 root, both test trees |
+| Tests passed (current) | **260** | `pytest -q` from v4 root, both test trees |
 | Tests passed (historical, pre-cleanup) | **228** | `verification/tests.txt` |
 | Smoke | Pass | `verification/smoke.json`, `verification/smoke.png` |
 | Sprint route | 20:04.51 elapsed, 19:41.59 active, 144 milestones, 88 Q, 0 deaths | `verification/campaign-sprint.json` |
@@ -427,7 +428,7 @@ PYTHONPATH=src .venv-nur/bin/python src/scripts/capture_v4.py
   --report docs/verification/smoke.json
 ```
 
-The historical command form `pytest -q tests_v4 tests_nur` is preserved in `verification/tests.txt` as the earlier figure (228). The current default `pytest -q` targets the live v4 suite and reports 254.
+The historical command form `pytest -q tests_v4 tests_nur` is preserved in `verification/tests.txt` as the earlier figure (228). The current default `pytest -q` targets the live v4 suite and reports 260.
 
 ### 6.5 Retest policy
 
@@ -455,7 +456,7 @@ The historical command form `pytest -q tests_v4 tests_nur` is preserved in `veri
 ## 8. Open Notes
 
 - **`Issues & Test Results` may move.** Per the template, this section may eventually live in `PROJECT-STATUS.md`. It is kept here until the register grows enough to justify a separate file.
-- **The 254-vs-228 figure.** Both are for the standalone, NPC-free controller. 254 is the current figure after folder cleanup and modularization; 228 is the historical figure captured in `verification/tests.txt`. The report is explicit that historical figures and screenshots from the earlier NPC/dissolving-scenery delivery do **not** verify this revision.
+- **The 260-vs-228 figure.** Both are for the standalone, NPC-free controller. 260 is the current figure after folder cleanup and modularization; 228 is the historical figure captured in `verification/tests.txt`. The report is explicit that historical figures and screenshots from the earlier NPC/dissolving-scenery delivery do **not** verify this revision.
 - **The "no locked 60 fps" stance.** The runtime probe records timings, but the report deliberately does not claim 60 fps as a guarantee. `02-requirements.md` NFR-01 should be read alongside this document, not against it.
 - **Human playtest is a Phase 4 item.** The campaign routes are accelerated known-solution simulations. They are strong evidence for feasibility and duration, weak evidence for enjoyment and intuitiveness. A human playtest is listed as I-02 and belongs in Phase 4.
 - **The eight-form sheet is an art fixture.** `verification/bestiary-fixture.png` is made from renderer sprites and is **not** eight simultaneous monsters photographed during a campaign. The campaign reports separately record actual on-screen observations. This distinction should be preserved if the fixture is cited elsewhere.

@@ -243,7 +243,7 @@ The records below are the NUR v4 decisions, translated from the v4 decision file
 
 **Consequences.**
 - `08-ai-guidelines.md` section 3.8 says: do not merge them, and do not delete `baseline_game.py`.
-- `07-testing.md` section 2.1 states: 254 passed in the current run, 228 in the historical pre-cleanup run, both for the standalone NPC-free controller.
+- `07-testing.md` section 2.1 states: 260 passed in the current run, 228 in the historical pre-cleanup run, both for the standalone NPC-free controller.
 
 ---
 

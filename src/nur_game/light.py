@@ -10,10 +10,12 @@ class LivingLantern(Lantern):
         self.recoveries = 0
         self.focus = False
         self.drain_multiplier = 1.0
+        self.difficulty_multiplier = 1.0
 
     def step(self, dt):
         base = 0.00065 + (0.018 if self.focus else 0)
-        self.charge = max(0, self.charge - dt * base * max(1.0, self.drain_multiplier))
+        drain = max(1.0, self.drain_multiplier) * max(0.25, self.difficulty_multiplier)
+        self.charge = max(0, self.charge - dt * base * drain)
 
     def collect_fragment(self):
         self.collections += 1
@@ -48,4 +50,5 @@ class LivingLantern(Lantern):
         return {**super().snapshot(), "band": self.band, "focus": self.focus,
                 "refuges_used": sorted(self.refuges_used), "recoveries": self.recoveries,
                 "drain_multiplier": round(self.drain_multiplier, 3),
+                "difficulty_multiplier": round(self.difficulty_multiplier, 3),
                 "radius": round(self.radius, 2)}

@@ -8,8 +8,8 @@ from dataclasses import replace
 import pygame
 
 from .. import config
-from ..baseline_game import EVENT_SOUNDS, Game as PrototypeGame
-from ..boss import AlzheimerBoss
+from ..baseline_game import EVENT_SOUNDS
+from ..baseline_game import Game as PrototypeGame
 from ..continuum import REGIONS, WORLD_WIDTH, ContinuousWorld, region_at
 from ..encounters import EncounterDirector
 from ..engine import DT
@@ -17,15 +17,17 @@ from ..light import LivingLantern
 from ..physics import NurInput
 from ..puzzles import PuzzleManager, load_puzzle_catalog
 from ..refuges import INWARD, RefugeBook
-from ..sanity import HallucinationAudio, HallucinationVisuals, PhantomDirector, SanityManager
+from ..sanity.core import SanityManager
+from ..sanity.effects import HallucinationAudio, HallucinationVisuals
+from ..sanity.phantoms import PhantomDirector
 from ..soundscape import Soundscape
-from ..state import Memory, Stamina
 from ..story import FRAGMENTS
 from ..vistas import Vistas
 from ..wisp import WispAnimation
 from .finale import LocalFinale
 from .persistence import PersistenceMixin
 from .presentation import PresentationMixin
+from .ui import layout
 
 
 class Game(PersistenceMixin, PresentationMixin, PrototypeGame):
@@ -59,10 +61,12 @@ class Game(PersistenceMixin, PresentationMixin, PrototypeGame):
         self.camera=max(0,self.world.player.position.x-config.SIZE[0]*.30)
         self.last_refuge=self.room
         self.menu_index=0
+        self._difficulty_then_start=False
         self.difficulty="medium"
         self.difficulty_factor=1.0
         self._apply_difficulty()
-        self._say("E · stasiun sumbu. A/D berjalan · Shift lari · Q gaung · H halusinasi · J peta.",8)
+        if self.state=='playing':
+            self._say("E · stasiun sumbu. A/D berjalan · Shift lari · Q gaung · H halusinasi · J peta.",8)
 
     def _build_world(self,room):
         world=ContinuousWorld(room,self.quest_progress)
@@ -101,85 +105,77 @@ class Game(PersistenceMixin, PresentationMixin, PrototypeGame):
         factors={"easy":0.7,"medium":1.0,"hard":1.4}
         self.difficulty_factor=factors.get(self.difficulty,1.0)
         if hasattr(self,'lantern') and isinstance(self.lantern,LivingLantern):
-            self.lantern.drain_multiplier=self.difficulty_factor
+            self.lantern.difficulty_multiplier=self.difficulty_factor
         if hasattr(self,'stamina'):
             self.stamina.drain_scale=self.difficulty_factor
 
-    def _menu_rects(self, count, start_y=280, height=44, gap=12, width=340):
-        rects=[]
-        x=(config.SIZE[0]-width)//2
-        for i in range(count):
-            y=start_y+i*(height+gap)
-            rects.append(pygame.Rect(x,y,width,height))
-        return rects
+    def _menu_rects(self):
+        return layout.menu_rects(self.state)
+
+    def _toggle_mute(self):
+        self.muted=not self.muted
+        if hasattr(self,'audio'):
+            self.audio.set_muted(self.muted)
 
     def _update_menu_hover(self, pos):
-        if self.state=="menu":
-            rects=self._menu_rects(5)
-        elif self.state=="difficulty":
-            rects=self._menu_rects(3, start_y=232, height=56, gap=10)
-        elif self.state in ("settings","pause_settings"):
-            rects=self._menu_rects(2, start_y=250, height=44, gap=12)
-        elif self.state=="paused":
-            rects=self._menu_rects(4, start_y=290, height=36, gap=10)
-        else:
-            return
-        for i,r in enumerate(rects):
-            if r.collidepoint(pos):
-                self.menu_index=i; return
+        for i, rect in enumerate(self._menu_rects()):
+            if rect.collidepoint(pos):
+                self.menu_index=i
+                return
 
     def _handle_menu_click(self, pos):
+        for i, rect in enumerate(self._menu_rects()):
+            if rect.collidepoint(pos):
+                self.menu_index=i
+                self._activate_menu()
+                return
+
+    def _activate_menu(self):
+        """Run the highlighted row. Keyboard and mouse share this path."""
+        index=self.menu_index
         if self.state=="menu":
-            rects=self._menu_rects(5)
-            for i,r in enumerate(rects):
-                if r.collidepoint(pos):
-                    self.menu_index=i
-                    if i==0:
-                        self.state="difficulty"; self.menu_index=1
-                    elif i==1:
-                        if not self.load_save(): self._say("Belum ada checkpoint.",4)
-                    elif i==2:
-                        self.state="difficulty"; self.menu_index={"easy":0,"medium":1,"hard":2}.get(self.difficulty,1)
-                    elif i==3:
-                        self.state="settings"; self.menu_index=0
-                    elif i==4:
-                        self.running=False
-                    return
+            if index==0:
+                self._difficulty_then_start=True
+                self.state="difficulty"
+                self.menu_index={"easy":0,"medium":1,"hard":2}.get(self.difficulty,1)
+            elif index==1:
+                if not self.load_save():
+                    self._say("Belum ada checkpoint yang bisa dibuka.",5)
+            elif index==2:
+                self._difficulty_then_start=False
+                self.state="difficulty"
+                self.menu_index={"easy":0,"medium":1,"hard":2}.get(self.difficulty,1)
+            elif index==3:
+                self.state="settings"; self.menu_index=0
+            elif index==4:
+                self.running=False
         elif self.state=="difficulty":
-            rects=self._menu_rects(3, start_y=232, height=56, gap=10)
-            for i,r in enumerate(rects):
-                if r.collidepoint(pos):
-                    self.menu_index=i
-                    self.difficulty=["easy","medium","hard"][i]
-                    self._apply_difficulty()
-                    self.state="menu"; self.menu_index=0
-                    return
-        elif self.state in ("settings","pause_settings"):
-            rects=self._menu_rects(2, start_y=250, height=44, gap=12)
-            for i,r in enumerate(rects):
-                if r.collidepoint(pos):
-                    self.menu_index=i
-                    if i==0:
-                        self.muted=not self.muted
-                        if hasattr(self,'audio'): self.audio.set_muted(self.muted)
-                    else:
-                        self.state="menu" if self.state=="settings" else "paused"
-                        self.menu_index=0
-                    return
+            self.difficulty=("easy","medium","hard")[min(index,2)]
+            self._apply_difficulty()
+            if self._difficulty_then_start:
+                self._difficulty_then_start=False
+                self.start(0)
+            else:
+                self.state="menu"; self.menu_index=0
+        elif self.state=="settings":
+            if index==0:
+                self._toggle_mute()
+            else:
+                self.state="menu"; self.menu_index=0
+        elif self.state=="pause_settings":
+            if index==0:
+                self._toggle_mute()
+            else:
+                self.state="paused"; self.menu_index=0
         elif self.state=="paused":
-            rects=self._menu_rects(4, start_y=290, height=36, gap=10)
-            for i,r in enumerate(rects):
-                if r.collidepoint(pos):
-                    self.menu_index=i
-                    if i==0:
-                        self.state="playing"
-                    elif i==1:
-                        self.state="pause_settings"; self.menu_index=0
-                    elif i==2:
-                        self.restart_room()
-                    elif i==3:
-                        self.state="menu"; self.menu_index=0; self._save()
-                    return
+            if index==0:
+                self.state="playing"
+            elif index==1:
+                self.state="pause_settings"; self.menu_index=0
+            elif index==2:
+                self.restart_room()
+            else:
+                self.state="menu"; self.menu_index=0; self._save(); self.notice_timer=0
 
     def _remember_quest(self):
         self.quest_progress=self.world.progress()
@@ -232,104 +228,49 @@ class Game(PersistenceMixin, PresentationMixin, PrototypeGame):
         key=event.key
         # Global mute.
         if key==pygame.K_m:
-            self.muted=not self.muted
-            if hasattr(self,'audio'): self.audio.set_muted(self.muted)
-            return
-        # Menu navigation.
-        if self.state=="menu":
-            items=["new","continue","difficulty","settings","quit"]
-            if key in (pygame.K_UP,pygame.K_w):
-                self.menu_index=(self.menu_index-1)%len(items); return
-            if key in (pygame.K_DOWN,pygame.K_s):
-                self.menu_index=(self.menu_index+1)%len(items); return
-            if key in (pygame.K_RETURN,pygame.K_SPACE):
-                choice=items[self.menu_index]
-                if choice=="new":
-                    self.state="difficulty"; self.menu_index=1; return
-                if choice=="continue":
-                    if not self.load_save(): self._say("Belum ada checkpoint.",4)
-                    return
-                if choice=="difficulty":
-                    self.state="difficulty"; self.menu_index={"easy":0,"medium":1,"hard":2}.get(self.difficulty,1); return
-                if choice=="settings":
-                    self.state="settings"; self.menu_index=0; return
-                if choice=="quit":
-                    self.running=False; return
-            if key==pygame.K_ESCAPE:
-                self.running=False; return
-            return
-        if self.state=="difficulty":
-            opts=["easy","medium","hard"]
-            if key in (pygame.K_UP,pygame.K_w):
-                self.menu_index=(self.menu_index-1)%len(opts); return
-            if key in (pygame.K_DOWN,pygame.K_s):
-                self.menu_index=(self.menu_index+1)%len(opts); return
-            if key in (pygame.K_RETURN,pygame.K_SPACE):
-                self.difficulty=opts[self.menu_index]; self._apply_difficulty(); self.state="menu"; self.menu_index=0; return
-            if key==pygame.K_ESCAPE:
-                self.state="menu"; self.menu_index=0; return
-            return
-        if self.state=="settings":
-            items=["mute","back"]
-            if key in (pygame.K_UP,pygame.K_w):
-                self.menu_index=(self.menu_index-1)%len(items); return
-            if key in (pygame.K_DOWN,pygame.K_s):
-                self.menu_index=(self.menu_index+1)%len(items); return
-            if key in (pygame.K_RETURN,pygame.K_SPACE):
-                if items[self.menu_index]=="mute":
-                    self.muted=not self.muted
-                    if hasattr(self,'audio'): self.audio.set_muted(self.muted)
-                else:
-                    self.state="menu"; self.menu_index=0
+            self._toggle_mute(); return
+        # Every menu-like screen shares navigation, activation and escape.
+        if self.state in ("menu","difficulty","settings","paused","pause_settings"):
+            if self.state=="menu" and key==pygame.K_c:
+                if not self.load_save():
+                    self._say("Belum ada checkpoint yang bisa dibuka.",5)
                 return
+            rects=self._menu_rects()
+            count=len(rects)
+            if count:
+                if key in (pygame.K_UP,pygame.K_LEFT):
+                    self.menu_index=(self.menu_index-1)%count; return
+                if key in (pygame.K_DOWN,pygame.K_RIGHT):
+                    self.menu_index=(self.menu_index+1)%count; return
+                if key in (pygame.K_RETURN,pygame.K_SPACE,pygame.K_KP_ENTER):
+                    self._activate_menu(); return
             if key==pygame.K_ESCAPE:
-                self.state="menu"; self.menu_index=0; return
-            return
-        if self.state=="paused":
-            if key==pygame.K_ESCAPE:
-                self.state="playing"; self._save(); return
-            if key==pygame.K_r:
-                self.restart_room(); return
-            if key==pygame.K_s:
-                self.state="pause_settings"; self.menu_index=0; return
-            if key==pygame.K_q:
-                self.state="menu"; self.menu_index=0; self._save(); return
-            return
-        if self.state=="pause_settings":
-            items=["mute","back"]
-            if key in (pygame.K_UP,pygame.K_w):
-                self.menu_index=(self.menu_index-1)%len(items); return
-            if key in (pygame.K_DOWN,pygame.K_s):
-                self.menu_index=(self.menu_index+1)%len(items); return
-            if key in (pygame.K_RETURN,pygame.K_SPACE):
-                if items[self.menu_index]=="mute":
-                    self.muted=not self.muted
-                    if hasattr(self,'audio'): self.audio.set_muted(self.muted)
+                if self.state=="menu":
+                    self.running=False
+                elif self.state=="difficulty":
+                    self._difficulty_then_start=False
+                    self.state="menu"; self.menu_index=0
+                elif self.state=="settings":
+                    self.state="menu"; self.menu_index=0
+                elif self.state=="paused":
+                    self.state="playing"; self._save()
                 else:
                     self.state="paused"; self.menu_index=0
                 return
-            if key==pygame.K_ESCAPE:
-                self.state="paused"; self.menu_index=0; return
+            if self.state=="paused":
+                if key==pygame.K_r:
+                    self.restart_room(); return
+                if key==pygame.K_s:
+                    self.state="pause_settings"; self.menu_index=0; return
+                if key==pygame.K_q:
+                    self.state="menu"; self.menu_index=0; self._save(); return
             return
         if self.state=="ending":
             if key in (pygame.K_RETURN,pygame.K_SPACE):
-                self.start(); return
+                self.start(0); return
             if key==pygame.K_ESCAPE:
                 self.running=False; return
             return
-        # playing state
-        if key==pygame.K_g and self.state=='playing':
-            self._plant(); return
-        if key==pygame.K_h and self.state=='playing':
-            self.sanity.trigger_hallucination(); return
-        if self.lantern.charge<=0 and key==pygame.K_e and self.state=='playing':
-            self._recover_darkness(); return
-        if key==pygame.K_j and self.state in ("playing","journal"):
-            if self.state=="playing":
-                self.journal_page=max(0,(len(self.journal)-1)//3)
-            self.state="journal" if self.state=="playing" else "playing"; return
-        if key==pygame.K_ESCAPE:
-            self.state="paused"; self._save(); return
         if self.state=="journal":
             if key in (pygame.K_ESCAPE,pygame.K_j):
                 self.state="playing"; return
@@ -338,6 +279,18 @@ class Game(PersistenceMixin, PresentationMixin, PrototypeGame):
             if key in (pygame.K_LEFT,pygame.K_PAGEUP):
                 self.journal_page=max(0,self.journal_page-1); return
             return
+        # Playing state.
+        if key==pygame.K_j:
+            self.journal_page=max(0,(len(self.journal)-1)//2)
+            self.state="journal"; return
+        if key==pygame.K_g:
+            self._plant(); return
+        if key==pygame.K_h:
+            self.sanity.trigger_hallucination(); return
+        if self.lantern.charge<=0 and key==pygame.K_e:
+            self._recover_darkness(); return
+        if key==pygame.K_ESCAPE:
+            self.state="paused"; self._save(); return
         if key==pygame.K_e:
             self.pending_action=True; return
         if key==pygame.K_q:
@@ -356,7 +309,7 @@ class Game(PersistenceMixin, PresentationMixin, PrototypeGame):
             self.lantern.carried=False
             self.lantern.focus=False
             self._say("Lentera tinggal di sini. G dekat lentera untuk mengambil. Di luar cahayanya, bayangan bisa menyentuhmu.",5)
-        elif math.dist(self.planted,self._player_xy())<80:
+        elif math.dist(self.planted,self._player_xy())<45:
             self.planted=None
             self.lantern.carried=True
         else:
@@ -403,7 +356,7 @@ class Game(PersistenceMixin, PresentationMixin, PrototypeGame):
         puzzle=self.region_puzzle.get(self.room)
         if puzzle is not None and not puzzle.solved:
             gate_x=self.region_puzzle and (REGIONS[self.room].start+420)
-            if abs(px-gate_x)<60 and abs(py-438)<60:
+            if abs(px-gate_x)<60 and abs(py-438)<120:
                 for component in puzzle.components:
                     if component.component_name != "GateLock":
                         component.notify_solved()

@@ -8,8 +8,15 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
-import pygame
+if TYPE_CHECKING:
+    import pygame
+else:
+    try:
+        import pygame
+    except ImportError:
+        pygame = None  # type: ignore
 
 from . import config
 
@@ -198,6 +205,6 @@ class QuestState:
 
 
 def quest_for(plan, saved=None):
-    from .hallucinations import HallucinationPlan, HallucinationState
+    from .sanity import HallucinationPlan, HallucinationState
 
     return HallucinationState(plan, saved) if isinstance(plan, HallucinationPlan) else QuestState(plan, saved)
