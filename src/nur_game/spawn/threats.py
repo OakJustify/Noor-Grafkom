@@ -9,7 +9,7 @@ from dataclasses import dataclass
 import pygame
 
 from . import config
-from .levels import ThreatSpawn
+from ..levels import ThreatSpawn
 
 
 @dataclass

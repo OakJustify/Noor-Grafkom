@@ -3,13 +3,10 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from enum import Enum, auto
-from typing import Optional
 
 import pygame
-
-from ..config import VIRTUAL_SIZE
 
 
 class PuzzleKind(Enum):

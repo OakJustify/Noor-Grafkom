@@ -17,7 +17,9 @@ from .audio import Audio
 from .boss import AlzheimerBoss
 from .engine import DT, Input
 from .levels import NUR_LEVELS, room_count
+from .obstacle import ObstacleManager
 from .physics import NurInput, NurWorld
+from .puzzle import PuzzleConstraints, PuzzleManager, generate_chapter_puzzles
 from .quests import quest_for
 from .sanity import HallucinationState
 from .state import Lantern, Memory, Narrative, Stamina
@@ -92,6 +94,11 @@ class Game:
         if isinstance(self.world.quest, HallucinationState):
             self._say("Q / ubah kenyataan. Benda yang hilang masih meninggalkan bayangan. E / ingat dan ikat.", 8)
 
+        # Procedural obstacle + puzzle managers (ported from v6).
+        self.obstacle_manager = ObstacleManager()
+        self.puzzle_manager: PuzzleManager | None = None
+        self._init_puzzle_manager()
+
     # ---------------------------------------------------------------- construction
     def _build_world(self, room: int) -> NurWorld:
         world = NurWorld(room, NUR_LEVELS[room].level)
@@ -106,12 +113,26 @@ class Game:
         return world
 
     def _build_threats(self, room: int):
-        from .threats import ThreatDirector
+        from .spawn.threats import ThreatDirector
 
         return ThreatDirector(NUR_LEVELS[room].threats, self.seed + room * 31)
 
     def _build_boss(self, room: int) -> AlzheimerBoss:
         return AlzheimerBoss(NUR_LEVELS[room].echoes, self.seed + room * 17)
+
+    def _init_puzzle_manager(self) -> None:
+        """Generate procedural puzzles for the current room."""
+        self.puzzle_manager = PuzzleManager()
+        # Map v4 room index → v6 chapter index (0..4). Only first 5 rooms get
+        # chapter-specific puzzles; later rooms reuse chapter 4 constraints.
+        chapter_index = min(self.room, 4)
+        constraints = PuzzleConstraints(
+            level_width=self.world.level.width if self.world else config.SIZE[0],
+            level_height=config.SIZE[1],
+            spawn_x=self.world.player.position.x if self.world else config.SIZE[0] * 0.2,
+            spawn_y=self.world.player.position.y if self.world else config.SIZE[1] * 0.8,
+        )
+        generate_chapter_puzzles(self.puzzle_manager, chapter_index, constraints)
 
     def _player_xy(self) -> tuple[float, float]:
         position = self.world.player.position
@@ -147,6 +168,7 @@ class Game:
         if isinstance(self.world.quest, HallucinationState):
             self._say("Q / NYATA ↔ GAUNG. E / ingat benda yang muncul, lalu ikat bekasnya.", 8)
         self._save()
+        self._init_puzzle_manager()
 
     def restart_room(self, keep_boss: bool = False) -> None:
         self._remember_quest()
@@ -159,6 +181,7 @@ class Game:
         self.death_timer = self.complete_timer = self.accumulator = 0.0
         self.state = "playing"
         self.camera = 0.0
+        self._init_puzzle_manager()
 
     def _remember_quest(self):
         if self.world.quest:
@@ -427,6 +450,14 @@ class Game:
             self.world.kill("Sesuatu menyentuhmu dari luar cahaya.")
         self.narrative.update(dt, self.lantern.illumination, self.room, boss=self.boss is not None,
                               longform=self.world.quest is not None)
+
+        # Procedural obstacles + puzzles update.
+        if self.state == "playing":
+            px, py = self._player_xy()
+            if self.obstacle_manager is not None:
+                self.obstacle_manager.update(dt, (px, py))
+            if self.puzzle_manager is not None:
+                self.puzzle_manager.update(dt, (px, py))
 
         if self.boss is not None and not self.world.dead:
             event = self.boss.update(dt, (px, py), control.action, self.lantern.illumination,

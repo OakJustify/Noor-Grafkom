@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import math
-from typing import Optional
 
 import pygame
 
@@ -58,21 +57,19 @@ class LightBridgePuzzle(Puzzle):
         if player_rect is not None:
             dx = player_rect.centerx - self.activate_x
             dy = player_rect.centery - self.activate_y
-            if math.hypot(dx, dy) < 40.0:
-                if not self._activated:
-                    self._activated = True
-                    self._is_active = True
-                    self._active_timer = self.duration
-                    self.activate()
+            if math.hypot(dx, dy) < 40.0 and not self._activated:
+                self._activated = True
+                self._is_active = True
+                self._active_timer = self.duration
+                self.activate()
         # Count down active duration.
         if self._is_active:
             self._active_timer -= dt
             if self._active_timer <= 0.0:
                 self._is_active = False
         # Solve when player crosses the bridge while active.
-        if self._is_active and player_rect is not None and self.rect is not None:
-            if self.rect.colliderect(player_rect):
-                self.solve()
+        if self._is_active and player_rect is not None and self.rect is not None and self.rect.colliderect(player_rect):
+            self.solve()
 
     # ------------------------------------------------------------------
     # Rendering

@@ -2,9 +2,6 @@
 
 from __future__ import annotations
 
-import math
-from typing import Optional
-
 import pygame
 
 from ..config import VIRTUAL_SIZE
@@ -64,9 +61,8 @@ class OneWayGatePuzzle(Puzzle):
         elif self._cooldown_timer > 0.0:
             self._cooldown_timer -= dt
         # Solve when player passes through while open.
-        if self._is_open and player_rect is not None and self.rect is not None:
-            if self.rect.colliderect(player_rect):
-                self.solve()
+        if self._is_open and player_rect is not None and self.rect is not None and self.rect.colliderect(player_rect):
+            self.solve()
 
     def _open(self) -> None:
         self._is_open = True

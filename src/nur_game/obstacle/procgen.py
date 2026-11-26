@@ -10,7 +10,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-from .base import Obstacle, ObstacleKind, ObstacleState
+from .base import Obstacle, ObstacleState
 from .block import BlockObstacle
 from .enemy import EnemyObstacle
 from .manager import ObstacleManager

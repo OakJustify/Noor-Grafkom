@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Optional
-
 import pygame
 
-from .base import Puzzle, PuzzleKind, PuzzleState
+from .base import Puzzle, PuzzleState
 from .block_push import BlockPushPuzzle
 from .hidden_mechanism import HiddenMechanismPuzzle
 from .light_bridge import LightBridgePuzzle

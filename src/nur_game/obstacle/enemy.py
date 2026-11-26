@@ -7,7 +7,7 @@ import math
 import pygame
 
 from ..config import VIRTUAL_SIZE
-from .base import Obstacle, ObstacleKind, ObstacleState
+from .base import Obstacle, ObstacleKind
 
 
 class EnemyObstacle(Obstacle):

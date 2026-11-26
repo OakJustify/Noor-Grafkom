@@ -15,7 +15,7 @@ from ..encounters import EncounterDirector
 from ..engine import DT
 from ..light import LivingLantern
 from ..physics import NurInput
-from ..puzzles import PuzzleManager, load_puzzle_catalog
+from ..puzzles import PuzzleManager as LegacyPuzzleManager, load_puzzle_catalog
 from ..refuges import INWARD, RefugeBook
 from ..sanity.core import SanityManager
 from ..sanity.effects import HallucinationAudio, HallucinationVisuals
@@ -50,10 +50,10 @@ class Game(PersistenceMixin, PresentationMixin, PrototypeGame):
         self.phantoms=PhantomDirector(seed=self.seed)
         self.hallucination_visuals=HallucinationVisuals(seed=self.seed)
         self.hallucination_audio=HallucinationAudio()
-        self.puzzle_manager=PuzzleManager()
+        self.legacy_puzzle_manager=LegacyPuzzleManager()
         specs=load_puzzle_catalog()
         for spec in specs:
-            self.puzzle_manager.generate_from_spec(spec)
+            self.legacy_puzzle_manager.generate_from_spec(spec)
         self.region_puzzle={}
         for i, spec in enumerate(specs):
             region=i % len(REGIONS)

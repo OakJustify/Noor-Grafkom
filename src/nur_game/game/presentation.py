@@ -8,6 +8,8 @@ import pygame
 
 from .. import config
 from ..continuum import REGIONS
+from ..obstacle import ObstacleManager
+from ..puzzle import PuzzleManager
 from .ui import UIMixin
 
 
@@ -49,6 +51,12 @@ class PresentationMixin(UIMixin):
                              self.world.facing, self.visual_time, self.world.player.velocity,
                              self.world.grounded, self.player_animation,
                              carried=self.lantern.carried)
+        # Procedural obstacles (port from v6).
+        if self.obstacle_manager is not None:
+            self.obstacle_manager.draw(screen, self.camera)
+        # Procedural puzzles (port from v6).
+        if self.puzzle_manager is not None:
+            self.puzzle_manager.draw(screen, self.camera)
         puzzle = self.region_puzzle.get(self.room) if hasattr(self, 'region_puzzle') else None
         if puzzle is not None:
             gx = REGIONS[self.room].start + 420 - self.camera

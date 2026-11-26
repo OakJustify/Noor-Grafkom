@@ -15,8 +15,6 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-from ..config import VIRTUAL_SIZE
-from .base import PuzzleKind
 from .manager import PuzzleManager
 
 
