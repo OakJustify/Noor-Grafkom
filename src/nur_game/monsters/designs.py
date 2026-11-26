@@ -239,7 +239,7 @@ _BODY_ANCHORS: tuple[_BodyAnchor, ...] = (
     # bell: broad hanging bell with a glowing mouth around y-96
     _BodyAnchor((0, -136), 16, (0, -192), (0, -132), (0, -52), 1, (0, -182)),
     # centipede: head at the right tip, body along y-28
-    _BodyAnchor((88, -38), 6, (88, -44), (0, -45), (-80, -28), -1, (0, -45)),
+    _BodyAnchor((88, -38), 6, (88, -44), (0, -45), (-60, -28), -1, (0, -45)),
     # winged: built-in wings, face at y-104..y-70
     _BodyAnchor((0, -92), 8, (0, -104), (0, -92), (0, -45), -1, (0, -70)),
     # hunched: head on the right shoulder at x+50, y-66

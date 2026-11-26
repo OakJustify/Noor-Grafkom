@@ -58,7 +58,7 @@ class Game(PersistenceMixin, PresentationMixin, PrototypeGame):
         self.region_puzzle={}
         for i, spec in enumerate(specs):
             region=i % len(REGIONS)
-            self.region_puzzle[region]=self.legacy_puzzle_manager.puzzles[spec["id"]]
+            self.region_puzzle[region] = self.legacy_puzzle_manager.puzzles.get(spec["id"])
         self.camera=max(0,self.world.player.position.x-config.SIZE[0]*.30)
         self.last_refuge=self.room
         self.menu_index=0
