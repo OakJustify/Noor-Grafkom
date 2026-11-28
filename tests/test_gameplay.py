@@ -85,9 +85,8 @@ def test_final_exit_goes_to_ending():
     pygame.init()
     game = FakeGame()
     game.state["stage"] = 4
+    game.state["clock_seconds"] = 99999.0  # past C.CLOCK_FINAL
     scene = GameplayScene(game, "procedural")
-    # Simulate clock reaching final stage
-    scene.clock._final = True
     scene.update(1 / 60)
     assert type(game.scenes.replaced).__name__ == "EndingScene"
 
