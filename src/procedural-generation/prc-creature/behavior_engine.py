@@ -64,6 +64,29 @@ class CreatureState(str, Enum):
     GUIDE = "guide"
 
 
+# Which call type a creature voices when it enters a state (blueprint §7:
+# "BehaviorEngine triggers vocalization based on state change").  States that
+# are not listed stay silent; pain and death calls are event-driven instead.
+VOCAL_ON_TRANSITION = {
+    "alert": "alert",
+    "investigate": "alert",
+    "approach": "alert",
+    "stalk": "alert",
+    "chase": "aggressive",
+    "hunt": "aggressive",
+    "attack": "aggressive",
+    "strike": "aggressive",
+    "threaten": "aggressive",
+    "intercept": "aggressive",
+    "flee": "pain",
+    "retreat": "pain",
+    "hide": "pain",
+    "call": "alert",
+    "rally": "alert",
+    "sing": "idle",
+}
+
+
 @dataclass
 class EnvironmentalContext:
     """Context passed to utility evaluation on each update frame."""
@@ -139,6 +162,8 @@ class BehaviorStateMachine:
         self.aggression: float = 1.0        # Sanity-modified multiplier
         self.awareness: float = 1.0         # Sanity-modified multiplier
         self.target_pos: tuple[float, float] | None = None
+        # Call type queued by the last state change, read by the audio hook.
+        self.pending_vocalization: str | None = None
 
     def update(self, ctx: EnvironmentalContext) -> CreatureState:
         """Update behavior state for current frame."""
@@ -167,8 +192,15 @@ class BehaviorStateMachine:
         if best_state != self.current_state and self.state_timer > 1.5:
             self.current_state = best_state
             self.state_timer = 0.0
+            self.pending_vocalization = VOCAL_ON_TRANSITION.get(best_state.value)
 
         return self.current_state
+
+    def take_vocalization(self) -> str | None:
+        """Return and clear the call type queued by the last state change."""
+        call = self.pending_vocalization
+        self.pending_vocalization = None
+        return call
 
     def _evaluate_state_utility(self, state: CreatureState, ctx: EnvironmentalContext, skittish: float) -> float:
         """Calculate utility score for a given state (0.0 to 1.0+)."""

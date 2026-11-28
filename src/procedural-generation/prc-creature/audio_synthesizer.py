@@ -1,18 +1,31 @@
 """Procedural audio generator for creature vocal calls.
 
 The runtime path synthesises NumPy buffers in memory so the game never has to
-ship or write creature audio.  ``generate_audio_cache`` is kept for offline
-baking and the legacy tests that expect WAV files on disk.
+ship or write creature audio.  Synthesis itself lives in ``prc-audio`` now:
+this module only adapts a creature's ``VocalParams`` into an ``AudioProfile``
+and behaviour state, so there is one vocal engine in the project instead of
+two.  ``generate_audio_cache`` is kept for offline baking and the legacy tests
+that expect WAV files on disk.
 """
 
 from __future__ import annotations
 
-import math
 import wave
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
+
+try:  # imported as ``src.procedural_generation.prc_creature``
+    from src.procedural_generation.prc_audio import (
+        profile_from_vocal,
+        render_vocalization,
+    )
+except ImportError:  # imported after inserting ``src`` on sys.path
+    from procedural_generation.prc_audio import (  # type: ignore[no-redef]
+        profile_from_vocal,
+        render_vocalization,
+    )
 
 from .morphology_generator import VocalParams
 
@@ -100,67 +113,29 @@ class CreatureAudioGenerator:
     def _synthesize_call(
         self, vocal: VocalParams, call_config: dict, seed: int
     ) -> np.ndarray:
-        """Synthesize a vocal call using additive synthesis + formants + noise."""
-        rng = np.random.RandomState(seed)
+        """Delegate the actual synthesis to ``prc-audio``.
 
-        pattern = call_config.get("pattern", "drone")
-        dur_range = call_config.get("duration", (1.0, 2.0))
-        duration = rng.uniform(dur_range[0], dur_range[1])
-
-        num_samples = max(1, int(self.sample_rate * duration))
-        t = np.linspace(0, duration, num_samples, endpoint=False)
-
-        # 1. Fundamental frequency with pitch modulation.
-        f0 = vocal.fundamental_freq
-        pitch_range = call_config.get("pitch_range", (-2, 2))
-        semitone_shift = rng.uniform(pitch_range[0], pitch_range[1])
-        f0_actual = f0 * (2.0 ** (semitone_shift / 12.0))
-
-        if pattern == "trill":
-            f0_mod = f0_actual + 15.0 * np.sin(2 * np.pi * 12.0 * t)
-        elif pattern == "chirp":
-            f0_mod = f0_actual * (1.0 + 0.5 * np.exp(-5.0 * t))
-        elif pattern == "scream":
-            f0_mod = f0_actual * (1.0 + 0.8 * (t / duration))
-        else:  # drone / pulse / click
-            f0_mod = np.full_like(t, f0_actual)
-
-        phase = 2 * np.pi * np.cumsum(f0_mod) / self.sample_rate
-
-        # 2. Additive harmonics with formant filtering.
-        harmonicity = call_config.get("harmonicity", 0.8)
-        audio = np.zeros(num_samples, dtype=np.float32)
-
-        for formant_ratio in vocal.formant_ratios:
-            formant_freq = f0_actual * formant_ratio
-            for h in range(1, 8):
-                h_freq = h * f0_actual
-                dist = abs(h_freq - formant_freq) / max(1e-6, formant_freq)
-                gain = math.exp(-3.0 * dist) * (1.0 / (h ** 0.7))
-                if rng.rand() < harmonicity:
-                    audio += gain * np.sin(h * phase)
-
-        # 3. Noise / breathiness component.
-        noise = rng.normal(0, 0.1, num_samples)
-        audio += vocal.breathiness * noise
-
-        # 4. Amplitude envelope.
-        envelope = np.ones(num_samples, dtype=np.float32)
-        fade_samples = int(0.05 * self.sample_rate)
-        if 0 < fade_samples < num_samples // 2:
-            envelope[:fade_samples] = np.linspace(0, 1, fade_samples)
-            envelope[-fade_samples:] = np.linspace(1, 0, fade_samples)
-
-        if pattern == "pulse":
-            envelope *= 0.5 + 0.5 * np.sin(2 * np.pi * 4.0 * t)
-        elif pattern == "click":
-            envelope *= np.exp(-30.0 * t)
-
-        audio *= envelope
-        max_val = np.max(np.abs(audio))
-        if max_val > 1e-5:
-            audio = (audio / max_val) * 0.9
-        return audio.astype(np.float32)
+        The creature keeps owning its identity (``VocalParams``); the engine
+        owns the source-filter model, so creature calls and every other vocal
+        in the game share one deterministic implementation.
+        """
+        profile = profile_from_vocal(vocal)
+        state = {
+            "pattern": call_config.get("pattern", "drone"),
+            "duration": call_config.get("duration", (1.0, 2.0)),
+            "pitch_range": call_config.get("pitch_range", (-2, 2)),
+            "harmonic_ratio": call_config.get(
+                "harmonicity", profile.harmonic_ratio
+            ),
+            "formants": [
+                vocal.fundamental_freq * ratio for ratio in vocal.formant_ratios
+            ],
+            "rhythm": call_config.get("rhythm"),
+            "distortion": 0.35 * float(getattr(vocal, "roughness", 0.3)),
+        }
+        return render_vocalization(
+            profile, state, seed=seed, sr=self.sample_rate
+        ).astype(np.float32)
 
     def _write_wav(self, path: Path, samples: np.ndarray):
         """Save mono float32 samples to a 16-bit PCM WAV."""

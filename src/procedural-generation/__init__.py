@@ -5,4 +5,4 @@ Submodules live in hyphenated directories, so import them explicitly, e.g.
 Importing them eagerly here breaks pytest's default import mode.
 """
 
-__all__ = ["prc_creature"]
+__all__ = ["prc_audio", "prc_creature"]

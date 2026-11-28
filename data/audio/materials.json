@@ -1,0 +1,41 @@
+{
+  "stone": {
+    "samples": ["stone_0.wav", "stone_1.wav", "stone_2.wav", "stone_3.wav", "stone_4.wav", "stone_5.wav"],
+    "pitch_range": [0.94, 1.06],
+    "noise_band": [900.0, 5600.0],
+    "body_freq": 190.0,
+    "decay": 0.075,
+    "brightness": 0.82,
+    "gain": 0.85,
+    "pan": 0.0
+  },
+  "soil": {
+    "samples": ["soil_0.wav", "soil_1.wav", "soil_2.wav", "soil_3.wav", "soil_4.wav", "soil_5.wav"],
+    "pitch_range": [0.86, 1.12],
+    "noise_band": [220.0, 2600.0],
+    "body_freq": 110.0,
+    "decay": 0.11,
+    "brightness": 0.48,
+    "gain": 0.9,
+    "pan": 0.0
+  },
+  "water": {
+    "samples": ["water_0.wav", "water_1.wav", "water_2.wav", "water_3.wav", "water_4.wav", "water_5.wav"],
+    "pitch_range": [0.9, 1.15],
+    "noise_band": [600.0, 7000.0],
+    "body_freq": 240.0,
+    "decay": 0.16,    "brightness": 0.9,
+    "gain": 0.75,
+    "pan": 0.0
+  },
+  "void": {
+    "samples": ["void_0.wav", "void_1.wav", "void_2.wav", "void_3.wav", "void_4.wav", "void_5.wav"],
+    "pitch_range": [0.7, 0.95],
+    "noise_band": [120.0, 1800.0],
+    "body_freq": 72.0,
+    "decay": 0.22,
+    "brightness": 0.3,
+    "gain": 0.8,
+    "pan": 0.0
+  }
+}

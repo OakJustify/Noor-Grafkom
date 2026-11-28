@@ -1,0 +1,72 @@
+{
+  "predator": {
+    "base_freq": 120.0,
+    "harmonic_ratio": 0.78,
+    "filter_cutoff": 2400.0,
+    "attack_ms": 40.0,
+    "decay_ms": 900.0
+  },
+  "prey": {
+    "base_freq": 420.0,
+    "harmonic_ratio": 0.62,
+    "filter_cutoff": 5200.0,
+    "attack_ms": 18.0,
+    "decay_ms": 420.0
+  },
+  "scavenger": {
+    "base_freq": 260.0,
+    "harmonic_ratio": 0.55,
+    "filter_cutoff": 3600.0,
+    "attack_ms": 26.0,
+    "decay_ms": 520.0
+  },
+  "territorial": {
+    "base_freq": 95.0,
+    "harmonic_ratio": 0.84,
+    "filter_cutoff": 1900.0,
+    "attack_ms": 60.0,
+    "decay_ms": 1100.0
+  },
+  "curious": {
+    "base_freq": 520.0,
+    "harmonic_ratio": 0.7,
+    "filter_cutoff": 6400.0,
+    "attack_ms": 14.0,
+    "decay_ms": 300.0
+  },
+  "parasitic": {
+    "base_freq": 680.0,
+    "harmonic_ratio": 0.34,
+    "filter_cutoff": 7600.0,
+    "attack_ms": 8.0,
+    "decay_ms": 260.0
+  },
+  "guardian": {
+    "base_freq": 68.0,
+    "harmonic_ratio": 0.9,
+    "filter_cutoff": 1500.0,
+    "attack_ms": 90.0,
+    "decay_ms": 1400.0
+  },
+  "ambush": {
+    "base_freq": 150.0,
+    "harmonic_ratio": 0.44,
+    "filter_cutoff": 2900.0,
+    "attack_ms": 12.0,
+    "decay_ms": 380.0
+  },
+  "void_walker": {
+    "base_freq": 52.0,
+    "harmonic_ratio": 0.5,
+    "filter_cutoff": 1100.0,
+    "attack_ms": 120.0,
+    "decay_ms": 1600.0
+  },
+  "gentle_light": {
+    "base_freq": 880.0,
+    "harmonic_ratio": 0.92,
+    "filter_cutoff": 9000.0,
+    "attack_ms": 30.0,
+    "decay_ms": 700.0
+  }
+}
