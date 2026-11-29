@@ -2,8 +2,9 @@ import numpy as np
 import pygame
 import pytest
 
+from nur_game import config
 from nur_game.continuum import REGIONS
-from nur_game.encounters import Encounter, EncounterDirector
+from nur_game.encounters import BESTIARY, Encounter, EncounterDirector
 from nur_game.engine import DT
 from nur_game.light import LivingLantern
 from nur_game.physics import NurInput
@@ -14,7 +15,7 @@ from nur_game.wisp import ANIMATIONS, facing_sprite
 
 def test_light_budget_is_gradual_refuges_are_one_use_and_cap_never_increases():
     light=LivingLantern()
-    for n in range(1,145):
+    for n in range(1,config.CAMPAIGN_MILESTONES + 1):
         previous=light.capacity
         light.milestone(n)
         assert light.capacity<=previous
@@ -92,11 +93,11 @@ def test_time_unlocks_eight_monster_forms_and_refilling_does_not_erase_them():
     director=EncounterDirector()
     lantern=LivingLantern()
     counts=[]
-    for elapsed in (0,30,100,200,310,430,580,730,910):
+    for elapsed in (0, *(spec[4] + 1 for spec in BESTIARY)):
         director.update(.1,(1500,430),lantern,(1500,430),elapsed=elapsed)
         counts.append(len(director.unlocked))
     assert counts==list(range(9))
-    assert len(director.creatures)==29*8
+    assert len(director.creatures)==len(REGIONS)*len(BESTIARY)
     for _ in range(100):
         assert not director.update(DT,(1500,430),lantern,(1500,430))
     assert len(director.snapshot()['kinds'])==8

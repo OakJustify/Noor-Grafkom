@@ -69,6 +69,32 @@
       64
     ]
   },
+  "terrain/mossy_terrace.png": {
+    "size": [
+      384,
+      178
+    ],
+    "landing": [
+      [
+        14,
+        370,
+        26
+      ]
+    ]
+  },
+  "terrain/split_slate_island.png": {
+    "size": [
+      300,
+      162
+    ],
+    "landing": [
+      [
+        14,
+        286,
+        20
+      ]
+    ]
+  },
   "vegetation/floating_grass.png": {
     "size": [
       178,
@@ -79,12 +105,20 @@
     "size": [
       174,
       183
+    ],
+    "pivot": [
+      86,
+      169
     ]
   },
   "vegetation/hanging_vines.png": {
     "size": [
       170,
       228
+    ],
+    "pivot": [
+      70,
+      12
     ]
   },
   "vegetation/floating_flowers.png": {
@@ -103,6 +137,40 @@
     "size": [
       200,
       155
+    ],
+    "pivot": [
+      100,
+      11
+    ]
+  },
+  "vegetation/windswept_pine.png": {
+    "size": [
+      144,
+      174
+    ],
+    "pivot": [
+      66,
+      160
+    ]
+  },
+  "vegetation/birch_grove.png": {
+    "size": [
+      176,
+      164
+    ],
+    "pivot": [
+      87,
+      151
+    ]
+  },
+  "vegetation/reed_flower_patch.png": {
+    "size": [
+      130,
+      100
+    ],
+    "pivot": [
+      64,
+      89
     ]
   },
   "structures/floating_ruins.png": {
@@ -192,6 +260,16 @@
       ]
     ]
   },
+  "structures/waystone_cairn.png": {
+    "size": [
+      150,
+      135
+    ],
+    "pivot": [
+      75,
+      117
+    ]
+  },
   "environmental_objects/floating_rocks.png": {
     "size": [
       172,
@@ -220,6 +298,26 @@
     "size": [
       170,
       199
+    ]
+  },
+  "environmental_objects/closed_memory_album.png": {
+    "size": [
+      156,
+      114
+    ],
+    "pivot": [
+      76,
+      89
+    ]
+  },
+  "environmental_objects/wind_chime.png": {
+    "size": [
+      104,
+      160
+    ],
+    "pivot": [
+      52,
+      14
     ]
   },
   "background/distant_floating_islands.png": {

@@ -1,5 +1,9 @@
 # 07 — Testing
 
+## Active short route
+
+The same input-only pilot reached the ending in 1,204.833 seconds on the previous route and 590.700 seconds on the short route. The short run completed 72 milestones, visited all 17 stations, and recorded no deaths or reserve-ember recoveries. Tests use disposable checkpoints. The 29-region runs documented below are historical results, not the current route.
+
 This document explains **how the Noor project is verified** — how we prove that the requirements in `02-requirements.md` and the behavior contracts in `05-specifications.md` are actually satisfied. Requirements set the targets; this document provides the evidence.
 
 **Source discipline.** The evidence in this document comes from the NUR v4 verification report ("NUR v4 · verification after the visual/hazard revision"). That report explicitly supersedes the earlier NPC/dissolving-scenery delivery; its 50/437-test figures and old campaign screenshots are **not** evidence for this revision. The numbers below are for the standalone, NPC-free controller.

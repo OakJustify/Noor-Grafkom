@@ -4,19 +4,21 @@ from __future__ import annotations
 
 import math
 from dataclasses import replace
+from typing import cast
 
 import pygame
 
 from .. import config
+from ..art import islands
 from ..baseline_game import EVENT_SOUNDS
 from ..baseline_game import Game as PrototypeGame
 from ..continuum import REGIONS, WORLD_WIDTH, ContinuousWorld, region_at
 from ..encounters import EncounterDirector
 from ..engine import DT
 from ..light import LivingLantern
+from ..memory_puzzle import MemoryPuzzle, near_station
 from ..physics import NurInput
-from ..puzzles import PuzzleManager as LegacyPuzzleManager
-from ..puzzles import load_puzzle_catalog
+
 from ..refuges import INWARD, RefugeBook
 from ..sanity.core import SanityManager
 from ..sanity.effects import HallucinationAudio, HallucinationVisuals
@@ -25,14 +27,25 @@ from ..soundscape import Soundscape
 from ..story import FRAGMENTS
 from ..vistas import Vistas
 from ..wisp import WispAnimation
+from .debug import DebugMode, PuzzleWaypoint
 from .finale import LocalFinale
 from .persistence import PersistenceMixin
 from .presentation import PresentationMixin
 from .ui import layout
+from .ui.motion import ambient_motion_default
+
+
+START_HINT = "A/D jalan · Space lompat · E rawat sumbu. Lis terang menandai pijakan."
+_INTERACT_KEYS = (pygame.K_e, pygame.K_LCTRL)
+_DEBUG_ACTION_KEYS = (*_INTERACT_KEYS, pygame.K_q)
 
 
 class Game(PersistenceMixin, PresentationMixin, PrototypeGame):
-    def __init__(self,*args,**kwargs):
+    def __init__(self, room: int = 0, seed: int = config.SEED, start: bool = True,
+                 muted: bool = False, persist: bool = True, *, debug: bool = False) -> None:
+        self.debug_mode = DebugMode() if debug else None
+        self._debug_pressed_keys: set[int] = set()
+        self._debug_blocked_keys: set[int] = set()
         if not pygame.get_init():
             pygame.mixer.pre_init(22050,-16,2,512)
         self.refuges=RefugeBook()
@@ -42,7 +55,8 @@ class Game(PersistenceMixin, PresentationMixin, PrototypeGame):
         self.last_refuge=0
         self.inward_timer=16.
         self.transitions=0
-        super().__init__(*args,**kwargs)
+        self.legacy_puzzle_progress = {}
+        super().__init__(room, seed, start, muted, persist=persist and not debug)
         self.audio.close()
         self.audio=Soundscape(enabled=not self.muted)
         self.art=Vistas(config.SIZE,seed=self.seed)
@@ -51,23 +65,26 @@ class Game(PersistenceMixin, PresentationMixin, PrototypeGame):
         self.phantoms=PhantomDirector(seed=self.seed)
         self.hallucination_visuals=HallucinationVisuals(seed=self.seed)
         self.hallucination_audio=HallucinationAudio()
-        self.legacy_puzzle_manager=LegacyPuzzleManager()
-        specs=load_puzzle_catalog()
-        for spec in specs:
-            self.legacy_puzzle_manager.generate_from_spec(spec)
-        self.region_puzzle={}
-        for i, spec in enumerate(specs):
-            region=i % len(REGIONS)
-            self.region_puzzle[region] = self.legacy_puzzle_manager.puzzles.get(spec["id"])
         self.camera=max(0,self.world.player.position.x-config.SIZE[0]*.30)
         self.last_refuge=self.room
         self.menu_index=0
+        self.menu_hover: tuple[str, int] | None = None
+        self.menu_press: tuple[str, int] | None = None
+        self.memory_puzzle: MemoryPuzzle | None = None
+        self._menu_cursor = pygame.SYSTEM_CURSOR_ARROW
+        self.preview_index = 0
+        self.ambient_motion = ambient_motion_default()
+        self.ambient_time = 0.0
         self._difficulty_then_start=False
         self.difficulty="medium"
         self.difficulty_factor=1.0
         self._apply_difficulty()
         if self.state=='playing':
-            self._say("E · stasiun sumbu. A/D berjalan · Shift lari · Q gaung · H halusinasi · J peta.",8)
+            self._say(START_HINT, 8)
+
+    def _init_puzzle_manager(self):
+        # ContinuousWorld owns the live hazards and quests, not the room overlay.
+        self.puzzle_manager = None
 
     def _build_world(self,room):
         world=ContinuousWorld(room,self.quest_progress)
@@ -85,6 +102,8 @@ class Game(PersistenceMixin, PresentationMixin, PrototypeGame):
         return LocalFinale(self.seed+17*room)
 
     def start(self,room=None,seed=None):
+        self.legacy_puzzle_progress = {}
+        self.memory_puzzle = None
         super().start(room,seed)
         self.lantern=LivingLantern()
         self._apply_difficulty()
@@ -100,6 +119,8 @@ class Game(PersistenceMixin, PresentationMixin, PrototypeGame):
         self.interaction_held=self.plant_held=self.free_shift_held=False
         self.phase_held=False
         self.inward_timer=16.
+        if self.room == 0:
+            self._say(START_HINT, 8)
         self._save()
 
     def _apply_difficulty(self):
@@ -118,30 +139,79 @@ class Game(PersistenceMixin, PresentationMixin, PrototypeGame):
         if hasattr(self,'audio'):
             self.audio.set_muted(self.muted)
 
-    def _update_menu_hover(self, pos):
-        for i, rect in enumerate(self._menu_rects()):
-            if rect.collidepoint(pos):
-                self.menu_index=i
-                return
+    @property
+    def motion_time(self):
+        return self.ambient_time if self.ambient_motion else None
 
-    def _handle_menu_click(self, pos):
+    def _toggle_motion(self):
+        self.ambient_motion = not self.ambient_motion
+
+    def _menu_hit(self, pos):
+        point = layout.canvas_position(pos, self.display.get_size())
+        if point is None:
+            return None
         for i, rect in enumerate(self._menu_rects()):
-            if rect.collidepoint(pos):
-                self.menu_index=i
-                self._activate_menu()
-                return
+            if rect.collidepoint(point):
+                return i
+        return None
+
+    def _menu_enabled(self, index):
+        if self.state == "memory":
+            if index == layout.MEMORY_LEAVE:
+                return True
+            if self.memory_puzzle is None:
+                return False
+            return (self.memory_puzzle.phase == "retry" if index == layout.MEMORY_REPLAY
+                    else 0 <= index < layout.MEMORY_REPLAY and self.memory_puzzle.phase == "input")
+        if self.state == "menu" and index == 1:
+            return config.SAVE_PATH.is_file()
+        if self.state == "menu" and index == layout.PREVIEW_INDEX:
+            return len(islands.available_islets()) > 1
+        if self.state == "journal" and index == 0:
+            return self.journal_page > 0
+        if self.state == "journal" and index == 1:
+            return self.journal_page + 1 < self._journal_pages()
+        return True
+
+    def _update_menu_hover(self, index):
+        self.menu_hover = None if index is None else (self.state, index)
+        cursor = pygame.SYSTEM_CURSOR_ARROW
+        if index is not None:
+            cursor = pygame.SYSTEM_CURSOR_HAND if self._menu_enabled(index) else pygame.SYSTEM_CURSOR_NO
+        if cursor != self._menu_cursor:
+            try:
+                pygame.mouse.set_cursor(cursor)
+            except pygame.error:  # Some drivers, including SDL dummy, provide no system cursor.
+                pass
+            self._menu_cursor = cursor
+
+    def _continue_checkpoint(self):
+        if not config.SAVE_PATH.is_file():
+            self._say("Belum ada checkpoint. Mulai perjalanan untuk membuatnya.", 6)
+        elif not self.load_save():
+            self._say("Checkpoint tidak bisa dibuka. File tidak diubah.", 6)
+
+    def _journal_pages(self):
+        return max(1, (len(self.journal) + 1) // 2)
+
+    def _turn_journal(self, delta):
+        self.journal_page = max(0, min(self._journal_pages() - 1, self.journal_page + delta))
+        if not self._menu_enabled(self.menu_index):
+            self.menu_index = 2
 
     def _activate_menu(self):
         """Run the highlighted row. Keyboard and mouse share this path."""
         index=self.menu_index
+        self._update_menu_hover(None)
+        if not self._menu_enabled(index):
+            return
         if self.state=="menu":
             if index==0:
                 self._difficulty_then_start=True
                 self.state="difficulty"
                 self.menu_index={"easy":0,"medium":1,"hard":2}.get(self.difficulty,1)
             elif index==1:
-                if not self.load_save():
-                    self._say("Belum ada checkpoint yang bisa dibuka.",5)
+                self._continue_checkpoint()
             elif index==2:
                 self._difficulty_then_start=False
                 self.state="difficulty"
@@ -150,6 +220,10 @@ class Game(PersistenceMixin, PresentationMixin, PrototypeGame):
                 self.state="settings"; self.menu_index=0
             elif index==4:
                 self.running=False
+            elif index == layout.PREVIEW_INDEX:
+                self.preview_index = (self.preview_index + 1) % len(islands.available_islets())
+        elif self.state == "playing":
+            self._toggle_motion()
         elif self.state=="difficulty":
             self.difficulty=("easy","medium","hard")[min(index,2)]
             self._apply_difficulty()
@@ -157,17 +231,14 @@ class Game(PersistenceMixin, PresentationMixin, PrototypeGame):
                 self._difficulty_then_start=False
                 self.start(0)
             else:
-                self.state="menu"; self.menu_index=0
-        elif self.state=="settings":
-            if index==0:
+                self.state="menu"; self.menu_index=2
+        elif self.state in ("settings", "pause_settings"):
+            if index == 0:
                 self._toggle_mute()
+            elif index == 1:
+                self._toggle_motion()
             else:
-                self.state="menu"; self.menu_index=0
-        elif self.state=="pause_settings":
-            if index==0:
-                self._toggle_mute()
-            else:
-                self.state="paused"; self.menu_index=0
+                self.state, self.menu_index = ("paused", 1) if self.state == "pause_settings" else ("menu", 3)
         elif self.state=="paused":
             if index==0:
                 self.state="playing"
@@ -177,9 +248,64 @@ class Game(PersistenceMixin, PresentationMixin, PrototypeGame):
                 self.restart_room()
             else:
                 self.state="menu"; self.menu_index=0; self._save(); self.notice_timer=0
+        elif self.state == "journal":
+            if index == 2:
+                self.state = "playing"
+            else:
+                self._turn_journal(-1 if index == 0 else 1)
+        elif self.state == "memory":
+            puzzle = self.memory_puzzle
+            if index == layout.MEMORY_LEAVE:
+                self.state, self.menu_index = "playing", 0
+                self.memory_puzzle = None
+                self.pending_action = self.pending_shift = False
+            elif puzzle is not None:
+                if index == layout.MEMORY_REPLAY:
+                    puzzle.replay()
+                else:
+                    puzzle.choose(index)
+                if puzzle.phase == "retry":
+                    self.menu_index = layout.MEMORY_REPLAY
+                elif puzzle.phase != "input":
+                    self.menu_index = layout.MEMORY_LEAVE
+                if puzzle.phase == "won":
+                    self.journal["Papan Ingatan"] = f"Empat kotak, {puzzle.round_total} ronde. Urutannya berhasil diingat."
 
     def _remember_quest(self):
         self.quest_progress=self.world.progress()
+
+    def _clear_debug_actions(self) -> None:
+        self.pending_action = self.pending_shift = False
+        self.interaction_held = self.phase_held = False
+        if self.world.quest is not None:
+            self.world.quest.pressed = False
+
+    def teleport_to_puzzle(self, waypoint: PuzzleWaypoint) -> bool:
+        if self.debug_mode is None or self.state != "playing":
+            return False
+        if not self.world.try_teleport_player(waypoint.position):
+            return False
+
+        self.room = self.world.chapter
+        x = self.world.player.position.x
+        width = config.SIZE[0]
+        self.camera = max(0, min(WORLD_WIDTH - width, x - width * 0.42))
+        self._clear_debug_actions()
+        self.plant_held = self.free_shift_held = False
+        self.lantern.focus = False
+        self.accumulator = self.death_timer = self.notice_timer = 0.0
+        self.world.dead = False
+        self.world.death_reason = ""
+        if self.sanity.current_sanity > 0:
+            # Refuge care can restore sanity after exhaustion latched death.
+            self.sanity.dead = False
+        self.world.drain_events()
+        self.player_animation = WispAnimation()
+        self.on_teleport_to_puzzle(waypoint)
+        return True
+
+    def on_teleport_to_puzzle(self, waypoint: PuzzleWaypoint) -> None:
+        """Optional setup hook after a successful debug arrival."""
 
     def restart_room(self,keep_boss=False):
         # Retry is an intentional checkpoint move inside the SAME physics world.
@@ -212,51 +338,120 @@ class Game(PersistenceMixin, PresentationMixin, PrototypeGame):
         self.accumulator=0
         self.camera=max(0,r.refuge[0]-config.SIZE[0]*.42)
 
-    def _control(self):
-        control=super()._control()
-        keys=pygame.key.get_pressed()
-        return replace(control,focus=bool(keys[pygame.K_f]))
+    def _control(self) -> NurInput:
+        pending_action = self.pending_action
+        control = cast(NurInput, super()._control())
+        keys = pygame.key.get_pressed()
+        focus = bool(keys[pygame.K_f])
+        if self.debug_mode is not None:
+            self._debug_pressed_keys = {key for key in _DEBUG_ACTION_KEYS if keys[key]}
+            self._debug_blocked_keys.intersection_update(self._debug_pressed_keys)
+        blocked = self._debug_blocked_keys
+        if not blocked:
+            return replace(control, focus=focus)
+        grab = any(keys[key] and key not in blocked for key in _INTERACT_KEYS)
+        return replace(control, focus=focus, grab=grab, action=pending_action or grab,
+                       shift=control.shift and pygame.K_q not in blocked)
 
     def event(self,event):
         if event.type==pygame.QUIT:
             self._save(); self.running=False; return
+        if event.type in (pygame.WINDOWLEAVE, pygame.WINDOWFOCUSLOST):
+            self.menu_press = None
+            self._update_menu_hover(None)
+            if event.type == pygame.WINDOWFOCUSLOST:
+                self._debug_pressed_keys.clear()
+                self._debug_blocked_keys.clear()
+            return
+        debug = self.debug_mode
+        if (debug is not None and event.type in (pygame.KEYDOWN, pygame.KEYUP)
+                and event.key in _DEBUG_ACTION_KEYS):
+            if event.type == pygame.KEYDOWN:
+                self._debug_pressed_keys.add(event.key)
+            else:
+                self._debug_pressed_keys.discard(event.key)
+                self._debug_blocked_keys.discard(event.key)
+        if self.state == "playing" and debug is not None:
+            was_open = debug.is_open
+            if event.type == pygame.KEYDOWN and debug.handle_key(event.key, self.teleport_to_puzzle):
+                if was_open and not debug.is_open:
+                    # SDL's polled state already includes later events in this batch.
+                    self._debug_blocked_keys = self._debug_pressed_keys.copy()
+                if event.key == pygame.K_F1:
+                    self._clear_debug_actions()
+                    self.menu_press = None
+                    self._update_menu_hover(None)
+                return
+            if debug.is_open or (event.type == pygame.KEYDOWN and event.key in self._debug_blocked_keys):
+                return
         if event.type==pygame.MOUSEMOTION:
-            self._update_menu_hover(event.pos); return
-        if event.type==pygame.MOUSEBUTTONDOWN and event.button==1:
-            self._handle_menu_click(event.pos); return
+            self._update_menu_hover(self._menu_hit(event.pos)); return
+        if event.type in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP) and event.button == 1:
+            index = self._menu_hit(event.pos)
+            self._update_menu_hover(index)
+            control = (self.state, index) if index is not None and self._menu_enabled(index) else None
+            if event.type == pygame.MOUSEBUTTONDOWN:
+                self.menu_press = control
+            else:
+                pressed, self.menu_press = self.menu_press, None
+                if control is not None and control == pressed:
+                    self.menu_index = control[1]
+                    self._activate_menu()
+            return
         if event.type!=pygame.KEYDOWN:
             super().event(event); return
         key=event.key
+        self.menu_press = None
+        self._update_menu_hover(None)
         # Global mute.
         if key==pygame.K_m:
             self._toggle_mute(); return
+        if key == pygame.K_v:
+            self._toggle_motion(); return
         # Every menu-like screen shares navigation, activation and escape.
-        if self.state in ("menu","difficulty","settings","paused","pause_settings"):
-            if self.state=="menu" and key==pygame.K_c:
-                if not self.load_save():
-                    self._say("Belum ada checkpoint yang bisa dibuka.",5)
+        if self.state == "journal":
+            if key in (pygame.K_ESCAPE, pygame.K_j):
+                self.state = "playing"; return
+            if key in (pygame.K_RIGHT, pygame.K_PAGEDOWN, pygame.K_LEFT, pygame.K_PAGEUP):
+                self._turn_journal(1 if key in (pygame.K_RIGHT, pygame.K_PAGEDOWN) else -1)
                 return
-            rects=self._menu_rects()
-            count=len(rects)
-            if count:
-                if key in (pygame.K_UP,pygame.K_LEFT):
-                    self.menu_index=(self.menu_index-1)%count; return
-                if key in (pygame.K_DOWN,pygame.K_RIGHT):
-                    self.menu_index=(self.menu_index+1)%count; return
-                if key in (pygame.K_RETURN,pygame.K_SPACE,pygame.K_KP_ENTER):
-                    self._activate_menu(); return
+        if self.state in ("menu", "difficulty", "settings", "paused", "pause_settings", "journal", "memory"):
+            if self.state == "memory" and pygame.K_1 <= key <= pygame.K_4:
+                index = key - pygame.K_1
+                if self._menu_enabled(index):
+                    self.menu_index = index
+                    self._activate_menu()
+                return
+            if self.state=="menu" and key==pygame.K_c:
+                self._continue_checkpoint()
+                return
+            count = len(self._menu_rects())
+            if key in (pygame.K_UP, pygame.K_LEFT, pygame.K_DOWN, pygame.K_RIGHT, pygame.K_TAB):
+                back = key in (pygame.K_UP, pygame.K_LEFT) or (
+                    key == pygame.K_TAB and getattr(event, "mod", 0) & pygame.KMOD_SHIFT)
+                for _ in range(count):
+                    self.menu_index = (self.menu_index + (-1 if back else 1)) % count
+                    if self._menu_enabled(self.menu_index):
+                        break
+                return
+            if key in (pygame.K_RETURN, pygame.K_SPACE, pygame.K_KP_ENTER):
+                self._activate_menu(); return
             if key==pygame.K_ESCAPE:
                 if self.state=="menu":
                     self.running=False
                 elif self.state=="difficulty":
+                    self.menu_index=0 if self._difficulty_then_start else 2
                     self._difficulty_then_start=False
-                    self.state="menu"; self.menu_index=0
+                    self.state="menu"
                 elif self.state=="settings":
-                    self.state="menu"; self.menu_index=0
+                    self.state="menu"; self.menu_index=3
                 elif self.state=="paused":
                     self.state="playing"; self._save()
+                elif self.state == "memory":
+                    self.menu_index = layout.MEMORY_LEAVE
+                    self._activate_menu()
                 else:
-                    self.state="paused"; self.menu_index=0
+                    self.state="paused"; self.menu_index=1
                 return
             if self.state=="paused":
                 if key==pygame.K_r:
@@ -272,17 +467,10 @@ class Game(PersistenceMixin, PresentationMixin, PrototypeGame):
             if key==pygame.K_ESCAPE:
                 self.running=False; return
             return
-        if self.state=="journal":
-            if key in (pygame.K_ESCAPE,pygame.K_j):
-                self.state="playing"; return
-            if key in (pygame.K_RIGHT,pygame.K_PAGEDOWN):
-                self.journal_page+=1; return
-            if key in (pygame.K_LEFT,pygame.K_PAGEUP):
-                self.journal_page=max(0,self.journal_page-1); return
-            return
         # Playing state.
         if key==pygame.K_j:
-            self.journal_page=max(0,(len(self.journal)-1)//2)
+            self.journal_page=self._journal_pages()-1
+            self.menu_index=2
             self.state="journal"; return
         if key==pygame.K_g:
             self._plant(); return
@@ -291,7 +479,7 @@ class Game(PersistenceMixin, PresentationMixin, PrototypeGame):
         if self.lantern.charge<=0 and key==pygame.K_e:
             self._recover_darkness(); return
         if key==pygame.K_ESCAPE:
-            self.state="paused"; self._save(); return
+            self.state="paused"; self.menu_index=0; self._save(); return
         if key==pygame.K_e:
             self.pending_action=True; return
         if key==pygame.K_q:
@@ -329,6 +517,12 @@ class Game(PersistenceMixin, PresentationMixin, PrototypeGame):
             return False
         r=REGIONS[self.room]
         px,py=self._player_xy()
+        if self.room == 0 and not self.world.dead and near_station((px, py)):
+            self.memory_puzzle = MemoryPuzzle()
+            self.state, self.menu_index = "memory", layout.MEMORY_LEAVE
+            self.menu_press = None
+            self._update_menu_hover(None)
+            return True
         if math.dist((px,py),r.refuge)<75:
             self.last_refuge=r.index
             kindled=self.lantern.kindle(f"refuge:{r.index}")
@@ -354,18 +548,6 @@ class Game(PersistenceMixin, PresentationMixin, PrototypeGame):
             self.audio.play('memory',.4)
             self._save()
             return True
-        puzzle=self.region_puzzle.get(self.room)
-        if puzzle is not None and not puzzle.solved:
-            gate_x=self.region_puzzle and (REGIONS[self.room].start+420)
-            if abs(px-gate_x)<60 and abs(py-438)<120:
-                for component in puzzle.components:
-                    if component.component_name != "GateLock":
-                        component.notify_solved()
-                self.journal[f"puzzle:{self.room}"]=f"PUZZLE {puzzle.spec_id} · {puzzle.name} diselesaikan."
-                self._say(f"PUZZLE SELESAI · {puzzle.name}",4)
-                self.audio.play('memory',.4)
-                self._save()
-                return True
         for region in REGIONS[:-1]:
             x=region.start+region.source.level.width+365
             if abs(px-x)<45 and abs(py-328)<42 and region.index not in self.refuges.threads:
@@ -376,8 +558,19 @@ class Game(PersistenceMixin, PresentationMixin, PrototypeGame):
         return False
 
     def update(self,dt,control=None):
+        if self.state == "playing" and self.debug_mode is not None and self.debug_mode.is_open:
+            return
         dt=min(.1,max(0,dt))
+        if self.state == "memory" and self.memory_puzzle is not None:
+            previous = self.memory_puzzle.phase
+            self.memory_puzzle.update(dt)
+            if previous == "show" and self.memory_puzzle.phase == "input":
+                self.menu_index = 0
+                self._update_menu_hover(None)
+            return
         self.visual_time+=dt
+        if self.ambient_motion and (self.state == "menu" or self.state == "playing" and not self.world.dead):
+            self.ambient_time += dt
         self.notice_timer=max(0,self.notice_timer-dt)
         self.audio.update(dt,self.lantern.band,self.lantern.illumination,
                           boss=self.boss is not None and self.boss.phase>=1,
@@ -396,9 +589,6 @@ class Game(PersistenceMixin, PresentationMixin, PrototypeGame):
                 self._recover_darkness()
             return
         self.play_seconds+=dt
-        puzzle=self.region_puzzle.get(self.room)
-        if puzzle is not None:
-            puzzle.update(dt)
         self.lantern.focus=bool(getattr(control,'focus',False) and self.lantern.carried)
         self.lantern.step(dt)
         if self.lantern.charge<=0:

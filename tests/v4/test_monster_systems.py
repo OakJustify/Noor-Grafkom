@@ -1,13 +1,17 @@
 """F1 adaptation: bilateral animation, state machine, flee and LOS."""
 
 import pygame
+import pytest
 
-from nur_game.encounters import EncounterDirector
+from nur_game import config
+from nur_game.continuum import REGIONS
+from nur_game.encounters import Encounter, EncounterDirector
 from nur_game.engine import DT
 from nur_game.geometry import Rect
 from nur_game.light import LivingLantern
 from nur_game.monsters import (MonsterAI, MonsterAnimator, MonsterFleeBehavior,
                                MonsterState, _walkable, line_of_sight)
+from nur_game.physics import NurInput
 
 
 class FakeWorld:
@@ -117,3 +121,50 @@ def test_director_still_warns_and_attacks_outside_protection():
     for _ in range(30):
         director.update(DT, (1000, 430), lantern, (100, 438))
     assert creature.warning > 0 or creature.attack > 0
+
+
+def test_fleeing_monster_does_not_stutter_as_player_approaches_in_dapur(game):
+    game.persist = False
+    game.start(2)
+    game.lantern.charge = .84
+    region = REGIONS[2]
+    creature = next(c for c in game.threats.creatures if c.kind == 0 and region.start < c.home < region.end)
+    tick = 1 / config.FPS
+    for _ in range(2 * config.FPS):
+        game.update(tick, NurInput(move=1))
+
+    start_x = game.world.player.position.x
+    poses = set()
+    for _ in range(config.FPS):
+        game.update(tick, NurInput(move=1))
+        poses.add((creature.x, creature.animator.facing_right, creature.animator.pose))
+
+    assert not game.world.dead and game.lantern.protects
+    assert start_x < game.world.player.position.x < creature.x
+    assert poses == {(creature.home + 360, True, 'idle')}
+
+
+@pytest.mark.parametrize('side', (-1, 1))
+def test_monster_at_retreat_limit_can_flee_when_player_passes_it(side):
+    director = EncounterDirector()
+    edge = 1000 + side * 360
+    monster = Encounter(0, 1000, edge)
+    monster.flee.facing_right = side > 0
+    director.creatures = [monster]
+    lantern = LivingLantern()
+    director.unlocked = {0}
+    world = FakeWorld([Rect(0, 460, 2000, 160)])
+
+    behind = (edge - side * 32, 430)
+    for _ in range(30):
+        director.update(DT, behind, lantern, behind, world=world)
+    assert monster.x == edge and monster.animator.pose == 'idle'
+    assert monster.animator.facing_right == (side > 0)
+
+    ahead = (edge + side * 32, 430)
+    director.update(DT, ahead, lantern, ahead, world=world)
+    assert monster.x == edge  # Keep the existing turn-in-place pause.
+    for _ in range(120):
+        director.update(DT, ahead, lantern, ahead, world=world)
+    assert 0 < (edge - monster.x) * side <= 720
+    assert monster.animator.facing_right == (side < 0)

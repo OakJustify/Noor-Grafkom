@@ -1,5 +1,6 @@
 """Light budget and subjective flare states, not a medical disease simulation."""
 
+from .config import CAMPAIGN_MILESTONES
 from .state import Lantern
 
 
@@ -23,7 +24,7 @@ class LivingLantern(Lantern):
         self.charge = min(self.charge, self.capacity)
 
     def milestone(self, completed):
-        self.capacity = min(self.capacity, max(0.16, 1 - completed / 144 * 0.84))
+        self.capacity = min(self.capacity, max(0.16, 1 - completed / CAMPAIGN_MILESTONES * 0.84))
         self.charge = min(self.charge, self.capacity)
 
     def kindle(self, key):

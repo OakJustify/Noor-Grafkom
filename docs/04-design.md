@@ -10,7 +10,7 @@ This document describes **how Noor looks and feels**. Requirements live in `02-r
 
 ### 1.1 Core Approach
 
-Noor uses **procedural storybook vector illustration**, not studio hand-painted assets. All main visuals are drawn with `pycairo` (per the Computer Graphics course requirement) and composited on the CPU with NumPy/Pygame. **No GPU shader is claimed.** The pipeline is deliberate: the visual identity is *generated*, not *painted*, so it stays consistent across 29 regions and 112,360 px of world without requiring hand-painted asset volume the team cannot produce.
+Noor uses **procedural storybook vector illustration**, not studio hand-painted assets. All main visuals are drawn with `pycairo` (per the Computer Graphics course requirement) and composited on the CPU with NumPy/Pygame. **No GPU shader is claimed.** The pipeline is deliberate: the visual identity is *generated*, not *painted*, so it stays consistent across the active 17-region route without requiring hand-painted assets for each room.
 
 ### 1.2 Design Principles
 
@@ -65,7 +65,7 @@ Dark red `(76, 18, 26)` appears **only as a body hint**, never as blood texture.
 
 ### 2.1 World Structure at Design Level
 
-The world is a single continuous strip assembled from 29 authored regions (total 112,360 px). Each connector adds a 720 px road, an optional lookout, and one machine. From a design perspective, the world is organized as:
+The world is a single continuous strip of 17 regions (61,720 px). The opening four, 12 of the original 24 memory chapters, and the finale form the active route; the unused chapters remain authored data. Each connector adds a 720 px road, an optional lookout, and one machine. From a design perspective, the world is organized as:
 
 - **Roads** — traversal, encounters, machine placement.
 - **Lookouts** — optional climbs that reward ribbons.
@@ -107,7 +107,7 @@ Movement feel: walk at 190 px/s; sprint at 300 px/s while stamina lasts. **Sprin
 
 ### 2.4 Monsters
 
-Eight forms open progressively at 20 / 90 / 180 / 300 / 420 / 570 / 720 / 900 seconds, or when lantern charge passes each form's threshold. An attack is preceded by a **~1.2 s warning**. Left/right animation uses **bilateral pose**, not `scale.x` flip — the silhouettes are drawn for both directions.
+Eight forms open progressively at 10 / 45 / 90 / 150 / 210 / 285 / 360 / 450 seconds, or when lantern charge passes each form's threshold. An attack is preceded by a **~1.2 s warning**. Left/right animation uses **bilateral pose**, not `scale.x` flip — the silhouettes are drawn for both directions.
 
 **Phantoms** from the hallucination system are **render-only**: they do not enter Pymunk and cannot harm the player. This keeps hallucination as a narrative and perceptual device, not a second combat system.
 
@@ -146,7 +146,7 @@ The 26 catalog entries are distributed across these categories, minimum 2 per ca
 
 `Q` toggles perception **NYATA ↔ GAUNG** (real ↔ echo), edge-triggered, and changes **which platforms are actually standable**. The world does not visibly change shape; the collider set that the player stands on does. This is the design expression of a symptom: the player is not shown a different world, they are *granted access* to a different world.
 
-Gates that have been opened stay open when the player backtracks. The 144 milestones are retained across retries.
+Gates that have been opened stay open when the player backtracks. The 72 milestones in the active route are retained across retries.
 
 ### 2.8 Interface and Audio
 
@@ -229,9 +229,13 @@ Across a single play session, the player should move through four felt phases:
 
 ### 4.1 Visual Style
 
-**Procedural storybook vector illustration.** Supersampled vector shapes drawn with pycairo, composited on the CPU. Not studio hand-painted assets, not pixel art, not 3D.
+**Procedural storybook vector illustration.** The island art is drawn offline with Pycairo. The game caches the exported PNGs and composites them in Pygame; Pycairo is not needed at run time. Art placement is seeded and follows world coordinates. The source and PNGs are kept together in `cairo/`.
 
-The style is legible at 960×540 and holds up across 112,360 px because every visual element is regenerated deterministically from world coordinates. There is no atlas of painted backgrounds; there is a generator.
+The raised platforms have layered rock undersides. Their flat rims align with the old collision tops; the continuous road has no new gaps. Distant islands, clocks, books and trees belong to the scenery, not the collision space.
+
+The opening route sets the ornaments in context: the arch holds a lantern, low growth sits on real ground, and the stairs, broken bridge and hanging deck stay high in the skyline. The skyline is dimmer than a playable ledge and moves as one group with its rock supports. Air overlays sit behind terrain and respect the existing motion switch.
+
+The shelf beyond Dapur's weight gate is reachable with a walking jump. The Koridor blades sweep past the low takeoff shelves, not through them. When a blade passes under a higher shelf in Koridor or Loteng, the hanging rock art stops above the sweep without reducing the solid shelf.
 
 ### 4.2 Composition Rules
 
@@ -242,7 +246,7 @@ The style is legible at 960×540 and holds up across 112,360 px because every vi
 - **Bounded cache** — scenery uses a 32-tile cache; inspection backgrounds keep 6 entries.
 - **No alpha-dissolve on region change** — the world does not fade when the address changes.
 - **Camera lead (current build)** — the player is kept at roughly **30% of the screen width** (was 42%), so more of the world is visible ahead during traversal. This is a tuning value, not a contract; see `05-specifications.md` for the exact constant.
-- **Puzzle gates (current build)** — each region that owns an F4 puzzle renders a small gate (krem = terkunci, hijau = selesai) near the refuge; `E` within ~60 px solves it. Per-component interaction UI is still minimal.
+- **Puzzle gates** — the live campaign gates use authored memory steps or the weight plate. The retired room overlay is not drawn; its checkpoint data can still round-trip.
 
 ### 4.3 Parallax and Depth
 
@@ -253,7 +257,7 @@ Camera multipliers follow the layer table in 2.2. Depth is created by:
 - Overlap of silhouettes.
 - Parallax movement at the camera multipliers.
 
-Depth is **not** created by transparency. Objects do not fade to suggest distance; they shrink, dim, and overlap.
+Scale, value, overlap and camera movement establish depth. Only the non-playable skyline groups get a haze treatment, so their bridges and stairs do not look like ledges with bright rims.
 
 ### 4.4 Color Grading
 
@@ -269,24 +273,23 @@ No GPU shader is claimed. Grading is CPU-side by design — it keeps the pipelin
 
 ### 4.5 Interface
 
-The interface is **warm paper on a night veil**, using the Spiritfarer entry in the Game UI Database (`gameuidatabase.com/gameData.php?id=1238`) as a design reference: cream sheets, dark ink, a single brass accent, stitched hand-cut borders and literary serif type. No image or asset from that site is copied; the paper, borders, icons and textures are generated in code.
+The interface is an **island atlas** for desktop players. ENERGY 1 / RHYTHM 2 / MOTION 2: the right-hand title gallery presents one assembled island at a time, with a small vertical drift for depth. The controls stay in place. In play, vegetation sways around its PNG root and the whole islet moves as one object; clouds advance slowly behind the route. Decorative motion pauses with the game. The solid platforms stay fixed.
 
-**Palette.** Paper `#E9DDC5`, ink `#2F2921`, brass `#B08542`, night `#0A1017`. The world stays almost monochrome; the interface does not introduce competing hues.
+**Palette.** Slate and bone keep controls legible over bright fog and blackout. Muted sage identifies the secondary gauges and the route. Amber marks the lantern, current position and keyboard focus. The dark surround belongs to the lantern mechanic and keeps the meters visible when the world goes black.
 
-**Type.** Alegreya for titles, card names and panel headers; Carlito for descriptions, hints and HUD labels. Text is ink on paper, cream on the night veil.
+**Type and spacing.** Alegreya gives titles a book-like voice; Carlito keeps short directions and numerals compact. The left navigation column leaves the right-hand island scene visible. Wider margins around the atlas map keep route information apart from the entries. Cut corners repeat broken-platform silhouettes without adding a shadow or glow to every button.
 
 **Screens.** A small state machine covers `menu`, `difficulty`, `settings`, `playing`, `paused`, `pause_settings`, `journal` and `ending`:
 
-- **Main menu** — a large `NUR` title with a thin brass rule over a dimmed world, plus five paper cards: start, continue, difficulty, settings and quit. `↑`/`↓` or the mouse moves the highlight; `Enter` or a click activates it; `Esc` leaves. The selected card lifts on a soft glow and carries a brass edge.
-- **Difficulty** — three illustrated paper cards (sun, lantern, storm) for mudah/sedang/sulit, chosen with `←`/`→` or the mouse. The active card is stamped `DIPAKAI`.
-- **Settings** — a single paper panel with a brass sound toggle and a back row. Available from the main menu and from pause.
-- **Pause** — a paper panel titled `ISTIRAHAT`: resume, settings, retry the room and return to the main menu. Lantern and stamina drain stop while paused.
-- **Journal / atlas (`J`)** — a full-page paper atlas: region thread, player marker, visited refuges, two entries per page, `←`/`→` paging.
-- **Captions** — notices, death reasons and boss lines are small paper notes rather than dark bars.
+- **Main menu:** start, continue, difficulty, settings, quit. `Pulau berikutnya` cycles the live gallery. Continue is disabled when no checkpoint exists; an invalid checkpoint gives a message and leaves the file intact. Keyboard focus and pointer hover look different.
+- **Difficulty:** three still brain schematics use the same cross-section and palette so differences are visible without relying on color. The art stays unlabeled so players can interpret it themselves; the cards explain only the gameplay effects. A text label identifies the active level; the screen still warns when starting again will replace a checkpoint.
+- **Settings and pause:** both routes show sound and environmental motion states in text. Windows Animation effects provide the startup default. The motion toggle affects the current session and does not change checkpoints. The paused world stays visible around the opaque panel.
+- **Journal / atlas (`J`):** segmented route, triangle for Noor, dots for visited wick stations, and two entries per page. Previous, next and close work with mouse and keyboard.
+- **Captions:** opaque backing separates notices and recovery instructions from both fog and blackout.
 
-**HUD.** A small region tag at top left, a distance tag at top right, an optional quest line beneath it, and one slim bottom bar with lantern charge, stamina, perception/ribbon state and sanity. The bar uses small caps and thin gauges; no full-width dark slab.
+**HUD.** The region and atlas shortcut sit at the top. Separate meters, perception tools and the Gerak button stay clear of the walking lane. `V` toggles the same motion as the Gerak button and setting.
 
-**Input and layout.** Menu rectangles live in `game/ui/layout.py` and are shared by `controller.py` (hover, click, keyboard) and `menu.py` / `panels.py` (drawing), so a button cannot be drawn somewhere the player cannot click. Mouse hover moves the highlight; every row is also reachable by keyboard.
+**Input and layout.** `game/ui/layout.py` shares rectangles with rendering and input. The 960×540 view keeps its aspect ratio on resize; letterbox bars ignore clicks. Tab, Shift+Tab, arrows, Enter, Space and Escape work without a mouse. Releasing outside a pressed control cancels it.
 
 **Difficulty contract.** Easy ×0.7, medium ×1.0, hard ×1.4, applied to `LivingLantern.difficulty_multiplier` and `Stamina.drain_scale`. The selection is written to the v4 checkpoint and restored by `load_save()`.
 

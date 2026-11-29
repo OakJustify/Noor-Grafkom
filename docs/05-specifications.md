@@ -48,13 +48,13 @@ All paths originate from `src/nur_game/config.py` (`ROOT`, `CONTENT_DIR`, `AUDIO
 
 ### 1.3 World and Simulation
 
-- 29 regions, total **112,360 px**, assembled by `continuum.py` into one Pymunk space.
+- 17 regions, total **61,720 px**, assembled by `continuum.py` into one Pymunk space.
 - Each connector adds a **720 px road**, an optional lookout, and one machine.
 - Player, crates, rope, gates, and perception platforms share one space; region crossing only changes the **narrative address**.
 - Perception **Q** is edge-triggered and global; platform colliders follow the active perception.
 - Motion parameters: `WALK_SPEED 190`, `RUN_SPEED 300`, `STAMINA_DRAIN 0.26`, walking recovery 0.08/s, idle recovery 0.16/s, delay 0.9 s, restart 0.30.
 - Light: `LIGHT_STEP 0.25`, `LIGHT_DECAY_PER_SECOND 0.00028`, `LIGHT_FLOOR 0.045`.
-- `THREAT_TELEGRAPH 1.0`; boss arena in room 28; seed `0x4E00` ("NÜ").
+- `THREAT_TELEGRAPH 1.0`; boss arena at `BOSS_ARENA_ROOM` (the last region); seed `0x4E00` ("NÜ").
 
 ### 1.4 Four Depth Layers
 
@@ -69,7 +69,7 @@ Painting runs in **reverse order**. Visual depth comes from scale, value contras
 
 ### 1.5 Lethal Environmental Machinery
 
-`hazards.py` authors **28 machines** along the playable road, rotating **five types**.
+`hazards.py` authors **16 machines** along the playable road, rotating **five types**.
 
 - **Presser** — ground button triggers .48 s warning, .14 s downward sweep, .55 s hold, .85 s retraction, 1.5 s cooldown.
 - **Spikes** — fatal contact with the bed; jump with actual takeoff/landing space.
@@ -81,18 +81,18 @@ Render and collision share machine coordinates and poses. Falling slabs use **sw
 
 ### 1.6 Progressive Encounters
 
-`EncounterDirector` places **eight potential kinds** in each region (**232 total**). Kinds unlock cumulatively by **elapsed gameplay OR fading charge**.
+`EncounterDirector` places **eight potential kinds** in each region (**136 total**). Kinds unlock cumulatively by **elapsed gameplay OR fading charge**.
 
 | Form | Time | Charge |
 |---|---:|---:|
-| PENYAPU | 20 s | ≤.85 |
-| PELANGKAH | 90 s | ≤.72 |
-| LONCENG KOSONG | 180 s | ≤.60 |
-| SERIBU KAKI | 300 s | ≤.48 |
-| SAYAP RETAK | 420 s | ≤.36 |
-| PEMBURU | 570 s | ≤.26 |
-| AKAR BERGERAK | 720 s | ≤.18 |
-| RODA MATA | 900 s | ≤.10 |
+| PENYAPU | 10 s | ≤.85 |
+| PELANGKAH | 45 s | ≤.72 |
+| LONCENG KOSONG | 90 s | ≤.60 |
+| SERIBU KAKI | 150 s | ≤.48 |
+| SAYAP RETAK | 210 s | ≤.36 |
+| PEMBURU | 285 s | ≤.26 |
+| AKAR BERGERAK | 360 s | ≤.18 |
+| RODA MATA | 450 s | ≤.10 |
 
 Different opaque silhouettes, frame cycles, scales, and attack speeds distinguish ground, aerial, lunging, and rooted forms. Only nearby encounters update or draw; inactive remote creatures clear attack state. Refilling does not erase unlocks. Save data retains unlocks and elapsed play time.
 
@@ -102,7 +102,7 @@ Different opaque silhouettes, frame cycles, scales, and attack speeds distinguis
 
 `RefugeBook` contains visited stations, collected ribbons, and deposits — **no characters or dialogue**. `E` immediately kindles a station once, replenishes a portion of stamina, unlocks glide, and optionally deposits a ribbon. Inward lines are labelled `NUR · DALAM HATI`. Ribbons require actually climbing the lookout.
 
-`LivingLantern` drains **.00065 charge/s**, plus **.018/s** during focus. Milestones lower capacity toward **.16** over 144 steps; capacity is not a current-charge floor. Pause and journal stop gameplay and drain. At zero, `E` obtains reserve kindling and returns to the last station inside the same world. No memory test is required to recover.
+`LivingLantern` drains **.00065 charge/s**, plus **.018/s** during focus. Milestones lower capacity toward **.16** over 72 steps; capacity is not a current-charge floor. Pause and journal stop gameplay and drain. At zero, `E` obtains reserve kindling and returns to the last station inside the same world. No memory test is required to recover.
 
 Six eight-frame player sets distinguish idle, walk, run, jump, glide, and focus. `Soundscape` mixes original music/foley and synthetic wind/drone/breath layers at light-dependent gains; `M` mutes continuous channels and one-shots. There is no recorded speech or downloaded game soundtrack.
 
@@ -152,13 +152,13 @@ Rect coordinates are local to the prefab's bottom-left corner, in meter-like uni
 | F1 | `monsters.py`, `encounters.py` | Bilateral animation and Patrol → Detect → Flee → Return state |
 | F2 | `spawn_manager/` | Dynamic spawn/pool, maximum 8 candidates per region |
 | F3 | `sanity/`, `hallucinations/` | Sanity, render-only hallucinations, H key, HUD, save/load |
-| F4 | `puzzles/` | Framework + 22 components, generate from catalog, save/load, and now integrated into gameplay: 26 puzzles distributed across 29 regions, updated per frame, solved via `E` near the gate, and persisted in the v4 checkpoint |
+| F4 | `puzzles/` | Framework and 22 components for the authored catalog. The current campaign uses the memory plans in `journey.py`; retired puzzle progress is preserved as checkpoint data without running the retired overlay. |
 
 Modules F2–F4 are packages with one file per responsibility; all public names are still imported from `nur_game.<name>` (e.g. `from nur_game.puzzles import COMPONENT_CLASSES`). Old aliases `puzzle_components.py` and `puzzle_manager.py` are removed because they are unused.
 
 ### 1.11 Checkpoint
 
-`SAVE_PATH = saves/nur-v4.json`, separate from v3. State saved: global position, difficulty, puzzles, perception, moved crates, upkeep, ribbons, stamina, lantern placement, sanity, and finale progress. `--no-save` disables all writes.
+`SAVE_PATH = saves/nur-v4-short.json`, separate from the long v4 route. State saved: the campaign identifier, global position, difficulty, puzzles, perception, moved crates, upkeep, ribbons, stamina, lantern placement, sanity, and finale progress. `--no-save` disables all writes.
 
 ### 1.12 Interface and Menus
 
@@ -221,7 +221,7 @@ Validation commands and their outputs:
 
 ### 2.5 Save File
 
-`SAVE_PATH` is `saves/nur-v4.json`. The file contains exactly the state listed in section 1.11, including `difficulty` (`easy`/`medium`/`hard`). Old v4 ribbon inventory is read from its **legacy save key**; new saves do not contain character state. V1–V3 saves remain with v3. Pilots use `persist=False`.
+`SAVE_PATH` is `saves/nur-v4-short.json`. The short route requires `campaign: "short"` because region IDs and global coordinates differ from the old route. `saves/nur-v4.json` remains intact and is not loaded or migrated. Difficulty is `easy`, `medium`, or `hard`. Pilots use `persist=False`.
 
 ---
 

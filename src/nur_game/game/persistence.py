@@ -22,7 +22,7 @@ class PersistenceMixin:
     def _save(self):
         if not self.persist or not isinstance(self.lantern,LivingLantern):
             return
-        data={"version":4,"seed":self.seed,"room":self.room,"position":list(self._player_xy()),
+        data={"version":4,"campaign":config.CAMPAIGN_ID,"seed":self.seed,"room":self.room,"position":list(self._player_xy()),
               "difficulty":self.difficulty,
               "quests":self.world.progress(),"lantern":self.lantern.snapshot(),
               "stamina":self.stamina.snapshot(),"refuges":self.refuges.snapshot(),
@@ -34,7 +34,7 @@ class PersistenceMixin:
               "props":[{"position":list(c.body.position),"velocity":list(c.body.velocity),"angle":c.body.angle}
                        for c in self.world.crates],
               "open_paths":[i for i,g in self.world.gates.items() if g['open']],
-              "puzzle_progress":{pid:p.save_state() for pid,p in self.legacy_puzzle_manager.puzzles.items()}}
+              "puzzle_progress":self.legacy_puzzle_progress}
         try:
             config.SAVE_PATH.parent.mkdir(parents=True,exist_ok=True)
             temp=config.SAVE_PATH.with_suffix('.tmp')
@@ -46,7 +46,7 @@ class PersistenceMixin:
     def load_save(self):
         try:
             saved=json.loads(config.SAVE_PATH.read_text(encoding='utf-8'))
-            if saved.get('version')!=4:
+            if saved.get('version')!=4 or saved.get('campaign')!=config.CAMPAIGN_ID:
                 return False
             seed=int(saved['seed'])
             x,y=map(float,saved['position'])
@@ -64,7 +64,8 @@ class PersistenceMixin:
             if not isinstance(quests,dict):
                 return False
             for key,q in quests.items():
-                if not key.isdigit() or int(key) not in range(4,28) or not isinstance(q,dict):
+                if (not key.isdigit() or not config.FIRST_MEMORY_ROOM <= int(key) < config.BOSS_ARENA_ROOM
+                        or not isinstance(q,dict)):
                     return False
                 if not isinstance(q.get('stage'),int) or not 0<=q['stage']<=6 or q.get('phase') not in (0,1):
                     return False
@@ -76,13 +77,13 @@ class PersistenceMixin:
                 old=saved.get('companions',{})
                 book={'visited':[], 'threads':old.get('threads',[]), 'delivered':old.get('delivered',[])}
             visited=set(book['visited'])
-            if not visited<=set(range(29)):
+            if not visited<=set(range(len(REGIONS))):
                 return False
             threads=set(book['threads']); delivered=set(book['delivered'])
-            if not threads<=set(range(28)) or not delivered<=threads:
+            if not threads<=set(range(len(REGIONS)-1)) or not delivered<=threads:
                 return False
             refuge=int(saved['last_refuge'])
-            if not 0<=refuge<29 or not isinstance(saved['journal'],dict) or not all(isinstance(v,str) for v in saved['journal'].values()):
+            if not 0<=refuge<len(REGIONS) or not isinstance(saved['journal'],dict) or not all(isinstance(v,str) for v in saved['journal'].values()):
                 return False
             seconds=float(saved['play_seconds'])
             if not math.isfinite(seconds) or seconds<0 or saved['phase'] not in (0,1):
@@ -98,7 +99,8 @@ class PersistenceMixin:
                  not all(isinstance(n,(int,float)) and math.isfinite(n) for n in planted) or not 0<=planted[0]<=WORLD_WIDTH or not -100<=planted[1]<=580):
                 return False
             paths=saved.get('open_paths',[])
-            if not isinstance(paths,list) or len(set(paths))!=len(paths) or not all(isinstance(i,int) and (i==2 or 4<=i<28) for i in paths):
+            gates = {region.index for region in REGIONS if region.source.level.gate is not None}
+            if not isinstance(paths,list) or len(set(paths))!=len(paths) or not all(isinstance(i,int) and i in gates for i in paths):
                 return False
             finale=saved.get('finale')
             if finale is not None and (not isinstance(finale,dict) or
@@ -150,6 +152,7 @@ class PersistenceMixin:
             crate.body.position=prop['position']
             crate.body.velocity=prop['velocity']
             crate.body.angle=prop['angle']
+            world.space.reindex_shapes_for_body(crate.body)
         self.stamina=stamina
         world.stamina=stamina
         world.time=seconds
@@ -190,7 +193,7 @@ class PersistenceMixin:
         self.threats=EncounterDirector()
         self.threats.unlocked=set(seen)
         self.threats.elapsed=seconds
-        self.boss=self._build_boss(28) if self.room==28 or finale else None
+        self.boss=self._build_boss(config.BOSS_ARENA_ROOM) if self.room==config.BOSS_ARENA_ROOM or finale else None
         if finale:
             self.boss.local.phase=finale['phase']
             self.boss.local.name_presses=finale['presses']
@@ -198,12 +201,8 @@ class PersistenceMixin:
                 echo['taken']=n in finale['taken']
             self.boss.local.done=finale['done']
         puzzle_progress=saved.get('puzzle_progress',{})
-        if isinstance(puzzle_progress,dict):
-            for pid,state in puzzle_progress.items():
-                if pid in self.legacy_puzzle_manager.puzzles:
-                    puzzle = self.legacy_puzzle_manager.puzzles.get(pid)
-                    if puzzle:
-                        puzzle.load_state(state)
+        # Round-trip retired puzzle data without instantiating the old gameplay layer.
+        self.legacy_puzzle_progress = puzzle_progress if isinstance(puzzle_progress, dict) else {}
         self.state='ending' if finale and finale['done'] else 'playing'
         self.player_animation=WispAnimation()
         self.camera=max(0,min(WORLD_WIDTH-960,x-288))

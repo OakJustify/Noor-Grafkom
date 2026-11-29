@@ -120,19 +120,24 @@ class NurArt(LegacyArtMixin):
             alpha = 18 + (n % 7) * 6
             pygame.draw.circle(screen, (185, 178, 164, alpha), (round(x), round(y)), 1)
 
-    def draw_terrain(self, screen: pygame.Surface, world, camera: float, illumination: float) -> None:
+    def draw_terrain(self, screen: pygame.Surface, world, camera: float, illumination: float,
+                     *, terrain_skin=None) -> None:
         material = room_material(NUR_LEVELS[world.chapter])
         base, face, edge = MATERIALS[material]
-        tile = material_tile(material, self.seed + world.chapter * 31)
+        tile = None
         for rect in world.terrain_rects():
             x = round(rect.x - camera)
             if x > screen.get_width() or x + rect.w < 0:
+                continue
+            if terrain_skin is not None and terrain_skin(screen, rect, x):
                 continue
             if rect.h < 30:
                 sprite = platform_sprite(round(rect.w), round(rect.h), material,
                                          self.seed + round(rect.x) + world.chapter * 31)
                 screen.blit(sprite, (x - 6, round(rect.y) - 4))
             else:
+                if tile is None:
+                    tile = material_tile(material, self.seed + world.chapter * 31)
                 area = pygame.Rect(x, rect.y, rect.w, rect.h)
                 previous_clip = screen.get_clip()
                 screen.set_clip(previous_clip.clip(area))

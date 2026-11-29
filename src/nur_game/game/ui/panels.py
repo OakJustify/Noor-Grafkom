@@ -1,73 +1,63 @@
-"""Settings and pause panels drawn as warm paper cards."""
-
-from __future__ import annotations
-
-import pygame
+"""Settings and rest panels leave the islands visible around the controls."""
 
 from . import layout
-from .paper import GOLD, INK, INK_FAINT, INK_SOFT, PaperMixin
+from .paper import PaperMixin
+from .theme import CREAM, CREAM_SOFT, GOLD, NIGHT
 
 
 class PanelScreens(PaperMixin):
-    def _ui_row(self, rect: pygame.Rect, label: str, sub: str, icon: str,
-                selected: bool, toggle: bool = False) -> None:
-        if selected:
-            pygame.draw.rect(self.canvas, (222, 209, 181), rect, border_radius=7)
-            pygame.draw.rect(self.canvas, (196, 176, 142), rect, 1, border_radius=7)
-            pygame.draw.rect(self.canvas, GOLD, (rect.x + 6, rect.y + 10, 3, rect.h - 20))
-        colour = GOLD if selected else INK_FAINT
-        self._ui_icon(icon, rect.x + 30, rect.centery, 19, colour)
-        self._ui_text(label, rect.x + 58, rect.y + 9, 20, INK, title=True)
-        self._ui_text(sub, rect.x + 58, rect.y + 34, 11, INK_SOFT)
-        if toggle:
-            self._ui_toggle(pygame.Rect(rect.right - 96, rect.centery - 15, 64, 30),
-                            not self.muted, selected)
-        else:
-            self._ui_chevron(rect.right - 28, rect.centery, GOLD if selected else (186, 170, 140))
+    def _ui_row(self, rect, index, label, sub, icon):
+        colour = self._ui_card(rect, index)
+        self._ui_icon(icon, rect.x + 33, rect.centery, 21, colour)
+        self._ui_text(label, rect.x + 60, rect.y + 6, 23, colour, title=True)
+        self._ui_text(sub, rect.x + 60, rect.y + 34, 14, CREAM_SOFT)
 
-    def _draw_settings(self) -> None:
-        self.canvas.blit(self._ui_backdrop(), (0, 0))
+    def _sound_row(self, rect):
+        state = "Mati" if self.muted else "Nyala"
+        self._ui_row(rect, 0, "Suara", "Musik dan efek suara", "sound")
+        self._ui_text(state, rect.right - 57, rect.centery - 11, 16, GOLD, center=True)
+
+    def _motion_row(self, rect):
+        state = "Nyala" if self.ambient_motion else "Mati"
+        self._ui_row(rect, 1, "Gerak lingkungan", "Pulau, daun dan awan  ·  V", "leaf")
+        self._ui_text(state, rect.right - 57, rect.centery - 11, 16, GOLD, center=True)
+
+    def _draw_settings(self):
+        self._ui_backdrop()
+        self._ui_scrim()
         panel = layout.SETTINGS_PANEL
-        self._ui_panel(panel)
-        self._ui_text("PENGATURAN", panel.x + 36, panel.y + 26, 34, INK, title=True)
-        self._ui_text("suara dan kenyamanan perjalanan", panel.x + 38, panel.y + 70, 12, INK_SOFT)
-        self._ui_divider(panel.x + 36, panel.y + 96, panel.w - 72, (188, 170, 138))
+        self._ui_panel(panel, NIGHT)
+        self._ui_text("Pengaturan", panel.x + 32, panel.y + 22, 41, CREAM, title=True)
+        self._ui_text("Suara dan gerak sepanjang perjalanan", panel.x + 33, panel.y + 76, 16, CREAM_SOFT)
+        self._ui_divider(panel.x + 32, panel.y + 103, panel.w - 64)
+        sound, motion, back = layout.settings_rows()
+        self._sound_row(sound)
+        self._motion_row(motion)
+        self._ui_row(back, 2, "Kembali", "Ke menu utama", "back")
+        self._ui_text("Tab pilih   ·   Enter ubah   ·   Esc kembali", 480, 422, 14, CREAM_SOFT, center=True)
 
-        rows = layout.settings_rows()
-        sound_selected = self.menu_index == 0
-        state_word = "nyala" if not self.muted else "mati"
-        self._ui_row(rows[0], "Suara", f"musik, angin, dan detak · {state_word}",
-                     "sound", sound_selected, toggle=True)
-        self._ui_row(rows[1], "Kembali", "ke menu utama", "back", self.menu_index == 1)
-        self._ui_text("↑↓ pilih · enter ubah · esc kembali", 480, 360, 11, INK_FAINT, center=True)
-
-    def _draw_pause(self) -> None:
-        self.canvas.blit(self._ui_backdrop(), (0, 0))
+    def _draw_pause(self):
+        self._ui_scrim()
         panel = layout.PAUSE_PANEL
-        self._ui_panel(panel)
-        if self.state == "pause_settings":
-            title, subtitle = "PENGATURAN", "suara dan kenyamanan perjalanan"
+        self._ui_panel(panel, NIGHT)
+        settings = self.state == "pause_settings"
+        self._ui_text("Pengaturan" if settings else "Istirahat", panel.x + 32, panel.y + 15, 38, CREAM, title=True)
+        self._ui_text("Cahaya dan napas berhenti berkurang.", panel.x + 33, panel.y + 65, 15, CREAM_SOFT)
+        self._ui_divider(panel.x + 32, panel.y + 91, panel.w - 64)
+        if settings:
+            sound, motion, back = layout.pause_settings_rows()
+            self._sound_row(sound)
+            self._motion_row(motion)
+            self._ui_row(back, 2, "Kembali", "Ke menu jeda", "back")
+            hint = "Tab pilih   ·   Enter ubah   ·   Esc kembali"
         else:
-            title, subtitle = "ISTIRAHAT", "cahaya tetap menunggu"
-        self._ui_text(title, panel.x + 36, panel.y + 24, 38 if self.state != "pause_settings" else 34,
-                      INK, title=True)
-        self._ui_text(subtitle, panel.x + 38, panel.y + 74, 13, INK_SOFT)
-        self._ui_divider(panel.x + 36, panel.y + 104, panel.w - 72, (188, 170, 138))
-
-        state_word = "nyala" if not self.muted else "mati"
-        if self.state == "paused":
-            entries = [
-                ("Lanjutkan", "kembali ke jalan", "flame"),
-                ("Pengaturan", "suara dan kenyamanan", "gear"),
-                ("Ulangi ruangan", "dari stasiun terakhir", "loop"),
-                ("Menu utama", "simpan lalu keluar", "door"),
-            ]
+            entries = (
+                ("Lanjutkan", "Kembali ke perjalanan", "flame"),
+                ("Pengaturan", "Ubah suara dan gerak", "gear"),
+                ("Ulangi ruangan", "Dari stasiun sumbu terakhir", "loop"),
+                ("Menu utama", "Simpan progres dan kembali" if self.persist else "Kembali tanpa menyimpan", "door"),
+            )
             for index, (rect, (label, sub, icon)) in enumerate(zip(layout.pause_rows(), entries)):
-                self._ui_row(rect, label, sub, icon, index == self.menu_index)
-            self._ui_text("esc lanjut · R ulangi · S pengaturan · Q menu", 480, 444, 11, INK_FAINT, center=True)
-        else:
-            rows = layout.pause_settings_rows()
-            self._ui_row(rows[0], "Suara", f"musik, angin, dan detak · {state_word}",
-                         "sound", self.menu_index == 0, toggle=True)
-            self._ui_row(rows[1], "Kembali", "ke istirahat", "back", self.menu_index == 1)
-            self._ui_text("↑↓ pilih · enter ubah · esc kembali", 480, 444, 11, INK_FAINT, center=True)
+                self._ui_row(rect, index, label, sub, icon)
+            hint = "Tab pilih   ·   Enter buka   ·   Esc lanjutkan"
+        self._ui_text(hint, 480, 447, 14, CREAM_SOFT, center=True)

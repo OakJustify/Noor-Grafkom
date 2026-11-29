@@ -27,7 +27,7 @@ def main():
     output = config.ROOT / "docs" / "verification"
     output.mkdir(parents=True, exist_ok=True)
     timings = []
-    for region in (0, 10, 16, 28):
+    for region in (0, config.FIRST_MEMORY_ROOM, config.BOSS_ARENA_ROOM // 2, config.BOSS_ARENA_ROOM):
         game = Game(room=region, muted=True, persist=False)
         try:
             for label, target in (("bright", 1), ("dim", 0.12)):

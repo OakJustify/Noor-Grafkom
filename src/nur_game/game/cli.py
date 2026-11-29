@@ -11,14 +11,17 @@ import pygame
 
 from .. import config
 from ..baseline_game import _source_hashes
+from ..continuum import REGIONS
 from .controller import Game
+from .ui.layout import viewport
 
 
 def main(argv=None):
     parser=argparse.ArgumentParser(description='NUR v4 · continuous storybook memory landscape')
-    parser.add_argument('--room',type=int,choices=range(1,30),default=1,help='Debug spawn region; world remains continuous')
+    parser.add_argument('--room',type=int,choices=range(1,len(REGIONS)+1),default=1,help='Debug spawn region; world remains continuous')
     parser.add_argument('--seed',type=int,default=config.SEED)
     parser.add_argument('--continue',dest='resume',action='store_true')
+    parser.add_argument('--debug', action='store_true', help='Aktifkan panel teleport (F1) tanpa menulis checkpoint')
     for name in ('menu','mute','no-save','headless'):
         parser.add_argument('--'+name,action='store_true')
     parser.add_argument('--frames',type=int,default=0)
@@ -31,7 +34,8 @@ def main(argv=None):
         os.environ.setdefault('SDL_AUDIODRIVER','dummy')
         if args.frames<=0:
             parser.error('Headless/capture requires --frames > 0')
-    game=Game(room=args.room-1,seed=args.seed,start=not args.menu,muted=args.mute,persist=not args.no_save)
+    game=Game(room=args.room-1,seed=args.seed,start=not args.menu,muted=args.mute,
+              persist=not args.no_save,debug=args.debug)
     if args.resume and not game.load_save():
         game.state='menu'
     clock=pygame.time.Clock()
@@ -49,7 +53,11 @@ def main(argv=None):
         if headless and frames>=args.frames:
             break
         if not headless:
-            game.display.blit(pygame.transform.smoothscale(canvas,game.display.get_size()),(0,0))
+            area = viewport(game.display.get_size())
+            if area.size != game.display.get_size():
+                game.display.fill((8, 12, 18))
+            frame = canvas if area.size == canvas.get_size() else pygame.transform.smoothscale(canvas, area.size)
+            game.display.blit(frame, area.topleft)
             pygame.display.flip()
     if args.report:
         args.report.parent.mkdir(parents=True,exist_ok=True)

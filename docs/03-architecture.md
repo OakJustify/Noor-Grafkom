@@ -12,7 +12,7 @@ This document adapts the retained NUR v4 architecture notes into the six-section
 
 **Module strategy.** Modules with several responsibilities are organized as packages with one file per concern: `engine/`, `game/`, `puzzles/`, `art/`, `audio/`, `spawn_manager/`, `sanity/`, `hallucinations/`. Each package keeps its public API at `nur_game.<name>`. Data-heavy single-purpose modules (`levels.py`, `story.py`, `scripts/generate_content.py`) remain intact.
 
-**World structure.** `continuum.py` translates 29 authored regions and their puzzle plans into **one 112,360 px world**. Each connector adds a 720 px road, an optional ribbon lookout, and a lethal machine. Player, crates, rope, gates, and phantom surfaces share **one Pymunk space**. Region crossing updates a **narrative address**, not the physics identity. Opened gates and solved milestones remain open/solved on backtracking and retry. Q is edge-triggered and changes collision-backed perception platforms **globally**. The lookout's underside leaves ground clearance; its last shelf ends before the machine's run-up rather than forcing a descent onto spikes. Glide is unlocked at an unattended wick station and limited by stamina.
+**World structure.** `continuum.py` translates the active 17 regions and their puzzle plans into **one 61,720 px world**. Each connector adds a 720 px road, an optional ribbon lookout, and a lethal machine. Player, crates, rope, gates, and phantom surfaces share **one Pymunk space**. Region crossing updates a **narrative address**, not the physics identity. Opened gates and solved milestones remain open/solved on backtracking and retry. Q is edge-triggered and changes collision-backed perception platforms **globally**. The lookout's underside leaves ground clearance; its last shelf ends before the machine's run-up rather than forcing a descent onto spikes. Glide is unlocked at an unattended wick station and limited by stamina.
 
 **Why this approach.** The persistent-world approach supports the narrative theme (a continuous journey rather than disconnected rooms), matches the requirement that progress persists on backtracking (FR-05, FR-06), and keeps the game single-player and offline (NFR-06). A room-based alternative was retained only as a test reference (`baseline_game.py`) and was rejected for the player-facing build because it fragments narrative continuity and complicates state persistence.
 
@@ -39,16 +39,12 @@ This document adapts the retained NUR v4 architecture notes into the six-section
 
 ### 2.3 Content and World Data
 
-- **`continuum.py`** — translates the 29 authored regions and their puzzle plans into the single 112,360 px world; owns connectors, roads, ribbon lookouts, and lethal machine placement.
-- **`levels.py`, `story.py`, `scripts/generate_content.py`** — data-heavy single-purpose modules that remain intact.
+- **`continuum.py`** — translates the active regions and their puzzle plans into one world; owns connectors, roads, ribbon lookouts, and lethal machine placement.
+- **`levels.py`** — selects the active route from the authored chapters via `config.MEMORY_CHAPTERS`. `story.py` maps the original fragments to the retained chapters.
 
 ### 2.4 Puzzle and Perception
 
-- **`src/nur_game/puzzles/`** — puzzle definitions and their state. `Game` loads
-  `PuzzleManager` with all 26 catalog entries at start and distributes them across
-  the 29 regions (`region_puzzle`). Each frame calls `puzzle.update(dt)` for the
-  active region's puzzle; `E` near its gate solves it and unlocks the gate;
-  `puzzle_progress` is saved and restored with the v4 checkpoint.
+- **`src/nur_game/puzzles/`** — the authoring catalog. The active campaign uses the authored memory plans in `journey.py` and `ContinuousWorld`; retired `puzzle_progress` data can round-trip without running the old overlay.
 - **`src/nur_game/sanity/`** — internal "sanity"/state logic that gates perception.
 - **`src/nur_game/hallucinations/`** — hallucination behaviors layered on top of perception.
 
@@ -65,15 +61,15 @@ This document adapts the retained NUR v4 architecture notes into the six-section
 
 ### 2.7 Encounters and Hazards
 
-- **`src/nur_game/spawn_manager/`** — `EncounterDirector`; places eight potential kinds in each region (232 total across 29 regions) and controls progressive unlocks.
-- **`hazards.py`** — authors 28 machines along the playable road, rotating five types (Presser, Spikes, Steam, Falling beam, Pendulum).
+- **`encounters.py`** — `EncounterDirector`; places eight potential kinds in each active region and controls progressive unlocks.
+- **`hazards.py`** — places one machine per connector, rotating five types (Presser, Spikes, Steam, Falling beam, Pendulum).
 
 ### 2.8 Persistence and Narrative
 
 - **`RefugeBook`** — visited wick stations, collected ribbons, deposits. No characters or dialogue.
 - **`LivingLantern`** — lantern charge and drain. Milestones lower capacity over time.
 - **`LocalFinale`** — adapts the retained NUR final encounter to global coordinates.
-- **Version-4 checkpoints** — atomic save and load of game state.
+- **Version-4 checkpoints** — atomic save and load in `saves/nur-v4-short.json`; the previous route's checkpoint is not migrated.
 
 ### 2.9 Legacy Reference
 

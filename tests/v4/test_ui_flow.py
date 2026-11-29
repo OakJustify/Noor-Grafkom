@@ -1,4 +1,4 @@
-"""Mouse/keyboard flow for the warm-paper menus."""
+"""Mouse and keyboard flow for the island menus."""
 
 import pygame
 
@@ -7,7 +7,8 @@ from nur_game.game.ui import layout
 
 
 def click(game, rect):
-    game.event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, {'button': 1, 'pos': rect.center}))
+    for event_type in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
+        game.event(pygame.event.Event(event_type, {'button': 1, 'pos': rect.center}))
 
 
 def test_click_start_opens_difficulty_then_starts_at_region_one(game, tmp_path, monkeypatch):
@@ -29,7 +30,7 @@ def test_pause_rows_and_pause_settings_are_clickable_and_escape_resumes(game):
     assert game.state == 'paused'
     click(game, layout.pause_rows()[1])
     assert game.state == 'pause_settings'
-    click(game, layout.pause_settings_rows()[1])
+    click(game, layout.pause_settings_rows()[2])
     assert game.state == 'paused'
     click(game, layout.pause_rows()[0])
     assert game.state == 'playing'

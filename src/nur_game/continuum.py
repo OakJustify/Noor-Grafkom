@@ -7,6 +7,8 @@ The v3 hallucination plans are translated intact into absolute coordinates.
 from bisect import bisect_right
 from dataclasses import dataclass, replace
 
+import pymunk
+
 from .engine import DT
 from .geometry import Level, Rect
 from .hazards import HazardField
@@ -142,6 +144,55 @@ class ContinuousWorld(NurWorld):
         plate = r.source.level.plate
         return bool(plate and any(plate.x + r.start < c.body.position.x < plate.x + r.start + plate.w
                                   and abs(c.body.position.y - 431) < 40 for c in self.crates))
+
+    def try_teleport_player(self, position: tuple[float, float]) -> bool:
+        """Move to a clear, supported landing without rebuilding the world.
+
+        Props moved outside a physics step must already be reindexed.
+        """
+        x, y = position
+        # Use the same playable Y range as checkpoint loading.
+        if not (0 <= x < WORLD_WIDTH and -100 <= y <= 580):
+            return False
+        region = region_at(x)
+        hull = self.player_shape
+        # Test the upright destination pose without touching the live body.
+        probe_body = pymunk.Body(body_type=pymunk.Body.KINEMATIC)
+        probe = pymunk.Poly(probe_body, hull.get_vertices(), radius=hull.radius)
+        probe.filter = hull.filter
+        for offset in (0, -32, 32, -56, 56):
+            px = x + offset
+            if not region.start <= px < region.end:
+                continue
+            probe_body.position = (px, y)
+            foot = probe.cache_bb().top  # Screen Y increases downward.
+            if any(hit.shape is not hull and not hit.shape.sensor
+                   and any(point.distance < 0 for point in hit.contact_point_set.points)
+                   for hit in self.space.shape_query(probe)):
+                continue
+            # Cast past both limits: Pymunk can miss hits at the ray endpoints.
+            if any(hit.shape is not hull and not hit.shape.sensor and hit.normal.y < -0.45
+                   and foot <= hit.point.y <= foot + 24
+                   for dx in (-7, 0, 7)
+                   for hit in self.space.segment_query((px + dx, foot - 1), (px + dx, foot + 25),
+                                                       0, probe.filter)):
+                break
+        else:
+            return False
+
+        self._release()
+        player = self.player
+        player.angle = 0
+        player.position = (px, y)
+        player.velocity = player.force = (0, 0)
+        player.angular_velocity = player.torque = 0
+        self.support = None
+        self.grounded = self.gliding = self.sprinting = False
+        self.coyote = self.jump_buffer = self.regrab_delay = self.rope_distance = 0
+        self.space.reindex_shapes_for_body(player)
+        self.chapter = region.index
+        self.quest = self.quests.get(self.chapter)
+        return True
 
     def step(self, control=None, dt=DT):
         control = control if control is not None else NurInput()

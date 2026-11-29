@@ -13,6 +13,7 @@ os.environ.setdefault('SDL_VIDEODRIVER','dummy')
 os.environ.setdefault('SDL_AUDIODRIVER','dummy')
 
 import pygame
+from nur_game import config
 
 from nur_game.continuum import REGIONS
 from nur_game.encounters import BESTIARY
@@ -107,7 +108,7 @@ class ContinuousPilot:
                 room=game.room,boss=game.boss)
             return self.journey.control(view)
         local_x=px-r.start
-        if game.room==28 and game.boss:
+        if game.room==config.BOSS_ARENA_ROOM and game.boss:
             boss=game.boss
             if boss.phase==0:
                 echo=next(e for e in boss.echoes if not e['taken'])
@@ -149,6 +150,7 @@ def run(output,max_seconds=2400,sprint=True,captures=None):
     wall=time.perf_counter()
     solved=shifts=0
     captures_taken=set()
+    capture_regions = {round(i * config.BOSS_ARENA_ROOM / 5) for i in range(6)}
     review_taken=set()
     observed_forms=set()
     unlock_progression=[]
@@ -194,7 +196,7 @@ def run(output,max_seconds=2400,sprint=True,captures=None):
             if stall>12 and game.state=='playing' and game.boss is None:
                 error='Pilot stalled without physics or memory progress (no idle padding).'
                 break
-            if captures and game.room in (0,4,10,16,22,28) and game.room not in captures_taken:
+            if captures and game.room in capture_regions and game.room not in captures_taken:
                 captures.mkdir(parents=True,exist_ok=True)
                 image=game.draw().copy()
                 pygame.image.save(image,str(captures/f'region-{game.room+1:02d}.png'))

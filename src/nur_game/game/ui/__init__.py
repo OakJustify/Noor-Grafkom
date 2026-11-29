@@ -1,4 +1,4 @@
-"""Warm-paper interface for NÜR v4: layout, chrome and screen drawing."""
+"""Island atlas interface for NÜR v4: geometry, chrome and screens."""
 
 from . import layout
 from .menu import MenuScreens

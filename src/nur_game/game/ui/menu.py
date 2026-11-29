@@ -1,164 +1,118 @@
-"""Menu and difficulty screens drawn as warm paper cards."""
+"""The atlas index and a live gallery of rooted Pycairo islands."""
 
-from __future__ import annotations
-
-import math
-import random
+from functools import lru_cache
 
 import pygame
 
 from ... import config
+from ...art import islands
 from . import layout
-from .paper import (
-    CREAM,
-    CREAM_SOFT,
-    GOLD,
-    GOLD_LIGHT,
-    INK,
-    INK_FAINT,
-    INK_SOFT,
-    NIGHT,
-    PaperMixin,
-)
+from .paper import PaperMixin
+from .theme import CREAM, CREAM_SOFT, EDGE, GOLD, NIGHT
+
+
+DIFFICULTIES = {"easy": "Mudah", "medium": "Sedang", "hard": "Sulit"}
+
+
+@lru_cache(maxsize=3)
+def _difficulty_brain(name):
+    path = config.ROOT / "cairo" / "assets" / "difficulty" / f"{name}.png"
+    try:
+        return pygame.image.load(str(path)).convert_alpha()
+    except (OSError, pygame.error):
+        return None
 
 
 class MenuScreens(PaperMixin):
-    # ---------------------------------------------------------------- backdrop
-    def _ui_backdrop(self) -> pygame.Surface:
-        cached = getattr(self, "_ui_backdrop_surface", None)
-        if cached is not None:
-            return cached
-        # Build the veil at low resolution (edge-to-edge gradient + vignette),
-        # then scale it up.  Drawing translucent lines directly on a surface
-        # would overwrite alpha instead of blending, which made the world show
-        # through in bright bands.
-        small = pygame.Surface((240, 135), pygame.SRCALPHA)
-        for y in range(135):
-            for x in range(240):
-                dx = (x - 120) / 120
-                dy = (y - 67.5) / 67.5
-                edge = min(1.0, math.hypot(dx, dy) / 1.18)
-                alpha = round(228 + 24 * edge ** 1.8)
-                small.set_at((x, y), (*NIGHT, alpha))
-        surface = pygame.transform.smoothscale(small, config.SIZE)
-        # Decorations live on their own layer and are blended onto the veil.
-        deco = pygame.Surface(config.SIZE, pygame.SRCALPHA)
-        rng = random.Random(4242)
-        for _ in range(34):
-            x, y = rng.randrange(520, 940), rng.randrange(20, 300)
-            radius = rng.choice((1, 1, 1, 2))
-            alpha = rng.randint(28, 78)
-            pygame.draw.circle(deco, (228, 216, 190, alpha), (x, y), radius)
-        thread = [(70, 470), (120, 430), (150, 360), (230, 330), (300, 250), (380, 226)]
-        pygame.draw.lines(deco, (200, 170, 116, 52), False, thread, 1)
-        for point in (thread[1], thread[3], thread[5]):
-            pygame.draw.circle(deco, (222, 194, 138, 90), point, 2)
-        grain = self._ui_grain()
-        for y in range(0, config.SIZE[1], 160):
-            for x in range(0, config.SIZE[0], 160):
-                deco.blit(grain, (x, y))
-        surface.blit(deco, (0, 0))
-        self._ui_backdrop_surface = surface
-        return surface
+    def _ui_backdrop(self):
+        picture = islands.image("preview/memory_passage")
+        if picture is None:
+            picture = islands.image("background/dreamlike_sky")
+        self.canvas.fill(NIGHT)
+        if picture is not None:
+            self.canvas.blit(picture, (0, 0))
 
-    def _ui_title_glow(self) -> pygame.Surface:
-        cached = getattr(self, "_ui_title_glow_surface", None)
-        if cached is not None:
-            return cached
-        small = pygame.Surface((210, 170), pygame.SRCALPHA)
-        for y in range(170):
-            for x in range(210):
-                dx = (x - 105) / 105
-                dy = (y - 85) / 85
-                distance = min(1.0, math.hypot(dx, dy))
-                alpha = round(66 * max(0.0, 1.0 - distance) ** 2.1)
-                if alpha:
-                    small.set_at((x, y), (208, 170, 104, alpha))
-        glow = pygame.transform.smoothscale(small, (430, 348))
-        self._ui_title_glow_surface = glow
-        return glow
+    def _draw_menu(self):
+        self.art.draw_background(self.canvas, 0, self.room, self.visual_time, drift_time=self.motion_time)
+        self._draw_gallery()
+        pygame.draw.rect(self.canvas, NIGHT, layout.MENU_PANEL)
+        pygame.draw.line(self.canvas, EDGE, (375, 0), (375, 540))
+        self._ui_text("NUR", 39, 13, 77, CREAM, title=True)
+        self._ui_text("The Long Way Home", 43, 93, 18, CREAM_SOFT)
+        self._ui_divider(42, 122, 284)
 
-    def _ui_lantern_art(self) -> pygame.Surface:
-        cached = getattr(self, "_ui_lantern_art_surface", None)
-        if cached is not None:
-            return cached
-        surface = pygame.Surface((220, 210), pygame.SRCALPHA)
-        line = (206, 174, 118, 105)
-        pygame.draw.lines(surface, line, False,
-                          [(110, 0), (108, 18), (112, 34), (110, 48)], 1)
-        pygame.draw.arc(surface, line, (86, 34, 48, 48), 0, math.pi, 1)
-        pygame.draw.polygon(surface, line,
-                            [(76, 64), (144, 64), (136, 176), (84, 176)], 1)
-        pygame.draw.line(surface, line, (72, 64), (148, 64), 2)
-        pygame.draw.line(surface, line, (80, 176), (140, 176), 2)
-        pygame.draw.line(surface, line, (72, 186), (148, 186), 1)
-        pygame.draw.polygon(surface, (212, 168, 96, 130),
-                            [(110, 96), (122, 124), (110, 150), (98, 124)], 1)
-        pygame.draw.circle(surface, (222, 184, 118, 150), (110, 128), 3)
-        self._ui_lantern_art_surface = surface
-        return surface
-
-    # ---------------------------------------------------------------- main menu
-    def _draw_menu(self) -> None:
-        self.canvas.blit(self._ui_backdrop(), (0, 0))
-        self.canvas.blit(self._ui_title_glow(), (44, 34))
-        self.canvas.blit(self._ui_lantern_art(), (64, 318))
-        self._ui_text("NUR", 96, 58, 108, CREAM, title=True)
-        self._ui_text("THE LONG WAY HOME", 100, 196, 14, GOLD_LIGHT, spacing=4)
-        self._ui_divider(100, 230, 320, (150, 128, 94))
-        self._ui_paragraph("Ingatan, cahaya, dan mesin\nyang tidak pernah berhenti.",
-                           100, 248, 17, CREAM_SOFT, 330, title=True, line_gap=6)
-
-        difficulty_names = {"easy": "mudah", "medium": "sedang", "hard": "sulit"}
-        continue_sub = "checkpoint terakhir" if config.SAVE_PATH.exists() else "belum ada checkpoint"
-        entries = [
-            ("Mulai perjalanan", "dari awal", "flame"),
-            ("Lanjutkan", continue_sub, "thread"),
-            ("Kesulitan", difficulty_names.get(self.difficulty, "sedang"), "path"),
-            ("Pengaturan", "suara dan kenyamanan", "gear"),
-            ("Keluar", "tinggalkan jalan ini", "door"),
-        ]
+        saved = self._menu_enabled(1)
+        entries = (
+            ("Mulai perjalanan", "Dari awal", "flame"),
+            ("Lanjutkan", "Dari checkpoint terakhir" if saved else "Belum ada checkpoint", "thread"),
+            ("Kesulitan", DIFFICULTIES[self.difficulty], "path"),
+            ("Pengaturan", "Suara dan gerak lingkungan", "gear"),
+            ("Keluar", "Tutup gim", "door"),
+        )
         for index, (rect, (label, sub, icon)) in enumerate(zip(layout.menu_cards(), entries)):
-            selected = index == self.menu_index
-            self._ui_card(rect, selected)
-            colour = GOLD if selected else INK_FAINT
-            self._ui_icon(icon, rect.x + 32, rect.centery, 20, colour)
-            self._ui_text(label, rect.x + 58, rect.y + 8, 21, INK, title=True)
-            self._ui_text(sub, rect.x + 58, rect.y + 34, 11, INK_SOFT)
-            self._ui_chevron(rect.right - 24, rect.centery, GOLD if selected else (186, 170, 140))
+            colour = self._ui_card(rect, index)
+            self._ui_icon(icon, rect.x + 32, rect.centery, 19, colour)
+            self._ui_text(label, rect.x + 56, rect.y + 6, 22, colour, title=True)
+            self._ui_text(sub, rect.x + 56, rect.y + 33, 14, CREAM_SOFT if self._menu_enabled(index) else colour)
 
-        self._ui_text("klik atau ↑↓ · enter · esc", 730, 462, 11, CREAM_SOFT, center=True)
+        self._ui_text("Tab / ↑ ↓ pilih   ·   Enter buka   ·   Esc keluar", 42, 466, 13, CREAM_SOFT)
         if self.notice_timer > 0:
-            self._ui_text(self._ui_fit(self.notice, 330, 11), 730, 484, 11, GOLD, center=True)
-        elif config.SAVE_PATH.exists():
-            self._ui_text("Tekan C untuk melanjutkan checkpoint", 730, 484, 10, (122, 124, 116), center=True)
+            self._ui_paragraph(self.notice, 42, 488, 14, GOLD, 286, line_gap=3)
+        elif saved:
+            self._ui_text("C  ·  Muat checkpoint", 42, 489, 14, CREAM_SOFT)
 
-    # ---------------------------------------------------------------- difficulty
-    def _draw_difficulty(self) -> None:
-        self.canvas.blit(self._ui_backdrop(), (0, 0))
-        self.canvas.blit(self._ui_title_glow(), (30, 8))
-        self._ui_text("KESULITAN", 96, 54, 46, CREAM, title=True)
-        self._ui_text("pilih seberapa lama cahaya bertahan", 100, 112, 13, CREAM_SOFT)
-        self._ui_divider(100, 136, 758, (150, 128, 94))
+    def _draw_gallery(self):
+        styles = islands.available_islets()
+        self._ui_panel(pygame.Rect(415, 32, 283, 73), NIGHT)
+        label = "Pulau Ingatan"
+        if styles:
+            style = styles[self.preview_index % len(styles)]
+            label = islands.ISLETS[style][0]
+            bob, sway = islands.breeze(self.motion_time, height=9)
+            sprite = islands.islet_sprite(style, sway, 3)
+            if sprite is not None:
+                self.canvas.blit(sprite, (492, 105 + bob))
+        self._ui_text(label, 434, 40, 29, CREAM, title=True)
+        state = "Nyala" if self.ambient_motion else "Mati"
+        self._ui_text(f"Gerak: {state}  ·  V ubah", 435, 77, 16, CREAM_SOFT)
 
-        options = [
-            ("Mudah", "sun", "cahaya melimpah, napas panjang, ancaman lebih jarang."),
-            ("Sedang", "lantern", "cahaya dan napas seimbang. perjalanan yang ditulis."),
-            ("Sulit", "storm", "cahaya cepat habis, ancaman lebih sering."),
-        ]
-        for index, (rect, (name, icon, text)) in enumerate(zip(layout.difficulty_cards(), options)):
-            selected = index == self.menu_index
-            self._ui_card(rect, selected)
-            cx = rect.centerx
-            pygame.draw.circle(self.canvas, GOLD if selected else (176, 158, 128),
-                               (cx, rect.y + 62), 33, 1)
-            self._ui_icon(icon, cx, rect.y + 62, 38, GOLD if selected else INK_SOFT)
-            self._ui_text(name, cx, rect.y + 108, 30, INK, center=True, title=True)
-            self._ui_divider(cx - 34, rect.y + 150, 68, (188, 170, 138))
-            self._ui_paragraph(text, cx, rect.y + 166, 13, INK_SOFT,
-                               rect.w - 46, center=True, line_gap=4)
-            if self.difficulty == ("easy", "medium", "hard")[index]:
-                pygame.draw.circle(self.canvas, GOLD, (cx - 34, rect.y + rect.h - 28), 3)
-                self._ui_text("DIPAKAI", cx + 8, rect.y + rect.h - 34, 10, GOLD, spacing=2)
+        button = layout.preview_button()
+        colour = self._ui_card(button, layout.PREVIEW_INDEX)
+        self._ui_text("Pulau berikutnya", button.x + 25, button.y + 6, 22, colour, title=True)
+        detail = f"{self.preview_index % len(styles) + 1} dari {len(styles)} pulau" if styles else "Aset tidak tersedia"
+        self._ui_text(detail, button.x + 25, button.y + 33, 14, CREAM_SOFT)
 
-        self._ui_text("←/→ atau klik · enter pakai · esc kembali", 480, 500, 11, CREAM_SOFT, center=True)
+    def _draw_difficulty(self):
+        self._ui_backdrop()
+        self._ui_scrim()
+        self._ui_panel(pygame.Rect(72, 35, 816, 469), NIGHT)
+        self._ui_text("Kesulitan perjalanan", 100, 45, 43, CREAM, title=True)
+        if self._difficulty_then_start and self.persist and config.SAVE_PATH.is_file():
+            prompt = "Memilih tingkat akan memulai ulang dan mengganti checkpoint lama."
+        else:
+            prompt = "Pilih seberapa lama cahaya dan napas bertahan."
+        self._ui_text(prompt, 102, 103, 16, CREAM_SOFT)
+        self._ui_divider(100, 134, 760)
+
+        options = (
+            ("normal_brain", "Cahaya dan napas bertahan lebih lama."),
+            ("moderate_alzheimer_brain", "Cahaya dan napas bertahan pada laju standar."),
+            ("severe_alzheimer_brain", "Cahaya dan napas lebih cepat habis."),
+        )
+        for index, (rect, (level, label), (name, description)) in enumerate(
+            zip(layout.difficulty_cards(), DIFFICULTIES.items(), options)
+        ):
+            colour = self._ui_card(rect, index)
+            art = _difficulty_brain(name)
+            if art is not None:
+                self.canvas.blit(art, art.get_rect(center=(rect.centerx, rect.y + 73)))
+            else:
+                self._ui_text("Ilustrasi tidak tersedia", rect.centerx, rect.y + 63, 16, CREAM_SOFT, center=True)
+            self._ui_text(label, rect.x + 22, rect.y + 130, 32, colour, title=True)
+            self._ui_divider(rect.x + 22, rect.y + 179, rect.w - 44)
+            self._ui_paragraph(description, rect.x + 22, rect.y + 191, 16, CREAM_SOFT,
+                               rect.w - 44, line_gap=4)
+            if level == self.difficulty:
+                self._ui_text("Tingkat saat ini", rect.x + 22, rect.bottom - 34, 14, GOLD)
+        action = "mulai" if self._difficulty_then_start else "terapkan"
+        self._ui_text(f"Tab / ← → pilih   ·   Enter {action}   ·   Esc kembali", 480, 469, 15, CREAM_SOFT, center=True)

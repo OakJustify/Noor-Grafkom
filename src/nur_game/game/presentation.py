@@ -1,4 +1,4 @@
-"""Rendering of the v4 world plus the warm-paper menu, journal and ending."""
+"""Rendering of the v4 world and the floating-island atlas interface."""
 
 from __future__ import annotations
 
@@ -7,18 +7,37 @@ import math
 import pygame
 
 from .. import config
+from ..art import island_landmarks
 from ..continuum import REGIONS
+from ..memory_puzzle import STATION_X, STATION_Y, near_station
 from .ui import UIMixin
+from .ui.theme import CREAM, GOLD, NIGHT
 
 
 class PresentationMixin(UIMixin):
     def draw(self):
         screen = self.canvas
+        if self.state == 'menu':
+            self._draw_menu()
+            return screen
+        if self.state == 'difficulty':
+            self._draw_difficulty()
+            return screen
+        if self.state == 'settings':
+            self._draw_settings()
+            return screen
+        if self.state == 'ending':
+            self._draw_ending()
+            return screen
         px, py = self._player_xy()
-        self.art.draw_background(screen, self.camera, self.room, self.visual_time, player_x=px)
+        self.art.draw_background(screen, self.camera, self.room, self.visual_time,
+                                 player_x=px, drift_time=self.motion_time)
+        island_landmarks.draw_route(screen, self.camera, self.motion_time)
         if self.world.quest:
             self.world.quest.draw_space(screen, self.camera, (px, py))
         self.art.draw_world_terrain(screen, self.world, self.camera, self.lantern.illumination)
+        if self.room == 0:
+            self._draw_memory_station()
         for trap in self.world.hazards.machines:
             if abs(trap.x - px) < 245 and self.lantern.charge > 0:
                 from ..hazards import KINDS
@@ -49,20 +68,6 @@ class PresentationMixin(UIMixin):
                              self.world.facing, self.visual_time, self.world.player.velocity,
                              self.world.grounded, self.player_animation,
                              carried=self.lantern.carried)
-        # Procedural obstacles (port from v6).
-        if self.obstacle_manager is not None:
-            self.obstacle_manager.draw(screen, self.camera)
-        # Procedural puzzles (port from v6).
-        if self.puzzle_manager is not None:
-            self.puzzle_manager.draw(screen, self.camera)
-        puzzle = self.region_puzzle.get(self.room) if hasattr(self, 'region_puzzle') else None
-        if puzzle is not None:
-            gx = REGIONS[self.room].start + 420 - self.camera
-            colour = (120, 200, 160) if puzzle.solved else (200, 160, 120)
-            pygame.draw.rect(screen, colour, (round(gx) - 14, 388, 28, 72), border_radius=4)
-            pygame.draw.rect(screen, (40, 50, 60), (round(gx) - 10, 392, 20, 64), border_radius=3)
-            if not puzzle.solved:
-                self._text("E · PUZZLE", round(gx), 378, 12, (230, 200, 150), center=True)
         if self.planted:
             x, y = self.planted[0] - self.camera, self.planted[1]
             pygame.draw.rect(screen, (233, 184, 104), (x - 6, y + 8, 13, 18), border_radius=3)
@@ -75,13 +80,16 @@ class PresentationMixin(UIMixin):
                                          self.sanity.max_sanity, self.visual_time)
         if self.state == 'playing':
             self._draw_hud()
+            if (self.room == 0 and not self.world.dead and self.lantern.charge > 0
+                    and near_station((px, py))):
+                self._text("E · Papan Ingatan", STATION_X - self.camera, 373, 16, config.WAX, center=True)
         if self.notice_timer and self.state == 'playing':
             self._caption(self.notice, 109, 16, min(255, round(self.notice_timer * 150)))
         if self.world.dead and self.state in ('playing', 'paused', 'pause_settings'):
             self._caption(self.world.death_reason, 250, 21, 255)
         if self.lantern.charge <= 0 and self.state == 'playing':
             self._caption("CAHAYA PADAM\nE · kembali ke stasiun sumbu terakhir", 96, 21, 255)
-        if self.boss and self.room == 28 and self.state == 'playing' and self.lantern.charge > 0:
+        if self.boss and self.room == config.BOSS_ARENA_ROOM and self.state == 'playing' and self.lantern.charge > 0:
             if self.boss.phase == 1:
                 self._caption("NUR · DALAM HATI: " + self.boss.line, 213, 18, 255)
                 self._text(f"Dekati gaung · tahan E untuk meminta ditemani ({self.boss.name_presses}/3)",
@@ -91,22 +99,31 @@ class PresentationMixin(UIMixin):
                            480, 181, 16, config.WAX, center=True)
         if self.state == 'journal':
             self._draw_journal()
-        elif self.state == 'menu':
-            self._draw_menu()
-        elif self.state == 'difficulty':
-            self._draw_difficulty()
-        elif self.state == 'settings':
-            self._draw_settings()
+        elif self.state == 'memory':
+            self._draw_memory_board()
         elif self.state in ('paused', 'pause_settings'):
             self._draw_pause()
-        elif self.state == 'ending':
-            self._draw_ending()
+        elif self.state == 'playing' and self.debug_mode is not None and self.debug_mode.is_open:
+            self._draw_debug_panel(self.debug_mode)
         return screen
+
+    def _draw_memory_station(self):
+        x = round(STATION_X - self.camera)
+        if not -24 < x < config.SIZE[0] + 24:
+            return
+        pygame.draw.line(self.canvas, NIGHT, (x, STATION_Y - 4), (x, STATION_Y + 21), 4)
+        sign = pygame.Rect(x - 18, STATION_Y - 38, 36, 36)
+        self._ui_panel(sign, NIGHT)
+        for row in range(2):
+            for col in range(2):
+                pygame.draw.rect(self.canvas, GOLD, (sign.x + 9 + col * 11, sign.y + 9 + row * 11, 7, 7), 1)
 
     def _draw_ending(self):
         # No NPC figures: the ending shows the player and its surviving flame.
-        self.art.draw_background(self.canvas, self.camera, 28, self.visual_time)
-        pygame.draw.rect(self.canvas, (95, 109, 115), (0, 446, 960, 94))
+        self.art.draw_background(self.canvas, self.camera, config.BOSS_ARENA_ROOM, self.visual_time)
+        ground = pygame.Rect(0, 446, 960, 94)
+        if not self.art.draw_island_terrain(self.canvas, ground, 0):
+            pygame.draw.rect(self.canvas, (95, 109, 115), ground)
         self.art.draw_refuge(self.canvas, 560, True)
         self.art.draw_player(self.canvas, (475, 425), 0, 1, 1, self.visual_time,
                              animation=self.player_animation)
@@ -119,4 +136,5 @@ class PresentationMixin(UIMixin):
         title, text = pages[min(self.cutscene_index, 3)]
         self._caption(title, 90, 26, 255)
         self._caption(text, 170, 21, 255)
-        self._text("ENTER mulai lagi · ESC keluar", 480, 499, 16, (248, 216, 177), center=True)
+        self._ui_panel(pygame.Rect(330, 484, 300, 38), NIGHT)
+        self._ui_text("Enter mulai lagi   ·   Esc keluar", 480, 492, 16, CREAM, center=True)

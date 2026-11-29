@@ -17,7 +17,8 @@ CONTENT_DIR = ROOT / "assets" / "content"
 AUDIO_DIR = ROOT / "assets" / "nur" / "audio"
 CUTSCENE_DIR = ROOT / "assets" / "nur" / "cutscene"
 FONT_DIR = ROOT / "assets" / "fonts"
-SAVE_PATH = ROOT / "saves" / "nur-v4.json"
+CAMPAIGN_ID = "short"
+SAVE_PATH = ROOT / "saves" / f"nur-v4-{CAMPAIGN_ID}.json"
 
 # Almost-monochrome palette. Warm wax is the only colour the player owns;
 # dark red appears only as a bodily suggestion, never as a gore texture.
@@ -49,6 +50,10 @@ STAMINA_RESTART = 0.30
 DIALOGUE_COOLDOWN = (9.0, 6.0, 3.5, 2.0)
 
 THREAT_TELEGRAPH = 1.0
-BOSS_ARENA_ROOM = 28
+FIRST_MEMORY_ROOM = 4
+# Keep the story's milestones in order, without repeating every chapter variant.
+MEMORY_CHAPTERS = (0, 1, 2, 3, 6, 8, 12, 14, 16, 19, 21, 23)
+CAMPAIGN_MILESTONES = 6 * len(MEMORY_CHAPTERS)
+BOSS_ARENA_ROOM = FIRST_MEMORY_ROOM + len(MEMORY_CHAPTERS)
 
 SEED = 0x4E00  # "NÜ"

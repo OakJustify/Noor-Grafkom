@@ -28,7 +28,7 @@ def test_seed_changes_scenery_and_background_cache_is_bounded(game):
     first=digest(game.art.background(0)[0])
     game.art.set_seed(999)
     assert digest(game.art.background(0)[0])!=first
-    for i in range(29):
+    for i in range(len(REGIONS)):
         game.art.background(i)
         assert len(game.art._backgrounds)<=6
 
@@ -109,7 +109,7 @@ def test_difficulty_multiplier_changes_lantern_drain():
 
 def test_finale_checkpoint_remembers_specific_echoes_and_completed_ending(game,tmp_path,monkeypatch):
     monkeypatch.setattr(config,'SAVE_PATH',tmp_path/'nur-v4.json')
-    game.start(28)
+    game.start(config.BOSS_ARENA_ROOM)
     game.boss.echoes[2]['taken']=True
     game.persist=True
     game._save()
@@ -123,6 +123,26 @@ def test_finale_checkpoint_remembers_specific_echoes_and_completed_ending(game,t
     game._save()
     assert game.load_save() and game.state=='ending'
     game.draw()
+
+
+def test_short_save_does_not_use_or_load_the_long_campaign_checkpoint(game, tmp_path, monkeypatch):
+    assert config.SAVE_PATH.name != 'nur-v4.json'
+    active = tmp_path / config.SAVE_PATH.name
+    legacy = tmp_path / 'nur-v4.json'
+    monkeypatch.setattr(config, 'SAVE_PATH', active)
+    game.persist = True
+    game._save()
+    old_data = json.loads(active.read_text(encoding='utf-8'))
+    old_data.pop('campaign', None)
+    legacy.write_text(json.dumps(old_data), encoding='utf-8')
+    original = legacy.read_bytes()
+
+    game._save()
+    assert legacy.read_bytes() == original and game.load_save()
+    active.write_bytes(original)
+    before = game.snapshot()
+    assert not game.load_save()
+    assert game.snapshot() == before and legacy.read_bytes() == original
 
 
 def test_foreground_actually_occludes_the_interaction_plane(game):

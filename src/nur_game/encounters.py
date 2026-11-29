@@ -22,11 +22,12 @@ from .monsters.designs import (
 )
 
 BESTIARY = (
-    ("PENYAPU", .85, 78, 0, 20), ("PELANGKAH", .72, 142, 1, 90),
-    ("LONCENG KOSONG", .60, 210, 2, 180), ("SERIBU KAKI", .48, 96, 3, 300),
-    ("SAYAP RETAK", .36, 130, 4, 420), ("PEMBURU", .26, 118, 5, 570),
-    ("AKAR BERGERAK", .18, 230, 6, 720), ("RODA MATA", .10, 104, 7, 900),
+    ("PENYAPU", .85, 78, 0, 10), ("PELANGKAH", .72, 142, 1, 45),
+    ("LONCENG KOSONG", .60, 210, 2, 90), ("SERIBU KAKI", .48, 96, 3, 150),
+    ("SAYAP RETAK", .36, 130, 4, 210), ("PEMBURU", .26, 118, 5, 285),
+    ("AKAR BERGERAK", .18, 230, 6, 360), ("RODA MATA", .10, 104, 7, 450),
 )
+PROTECTED_RETREAT_LIMIT = 360
 
 
 @lru_cache(maxsize=64)
@@ -189,23 +190,17 @@ class EncounterDirector:
                          math.hypot(player[0] - light_origin[0], player[1] - light_origin[1]) < lantern.radius)
             if protected:
                 c.warning = c.attack = 0
-                # Flee far enough to be safe, but do not sprint out of the
-                # authored encounter pocket and vanish from the camera.
-                if abs(c.x - c.home) >= 360:
-                    direction = 1 if c.home > c.x else -1
-                    next_x = c.x + direction * c.ai.patrol_speed * dt
-                    if _walkable(world, next_x, c.y, c.kind):
-                        c.x = next_x
-                    c.ai.state = MonsterState.RETURN
-                    c.animator.set_facing_direction((direction, 0))
-                    c.animator.set_movement(c.ai.patrol_speed, False)
-                else:
-                    c.ai.state = MonsterState.FLEE
-                    threat = light_origin if not lantern.carried else player
-                    velocity = c.flee.flee_from((c.x, c.y), threat, dt, world, c.kind)
-                    c.x += velocity * dt
-                    c.animator.set_facing_direction((1 if c.flee.facing_right else -1, 0))
-                    c.animator.set_movement(abs(velocity), True)
+                c.ai.state = MonsterState.FLEE
+                threat = player if lantern.carried else light_origin
+                step = c.flee.flee_from((c.x, c.y), threat, dt, world, c.kind) * dt
+                # Hold at the encounter boundary instead of turning back into the light.
+                if step > 0:
+                    step = min(step, max(0, c.home + PROTECTED_RETREAT_LIMIT - c.x))
+                elif step < 0:
+                    step = max(step, min(0, c.home - PROTECTED_RETREAT_LIMIT - c.x))
+                c.x += step
+                c.animator.set_facing_direction((1 if c.flee.facing_right else -1, 0))
+                c.animator.set_movement(abs(step) / dt if dt else 0, True)
                 continue
             distance = abs(c.x - player[0])
             los = line_of_sight(world, (c.x, c.y), player) if world is not None else True

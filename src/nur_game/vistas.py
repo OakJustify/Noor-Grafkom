@@ -1,11 +1,14 @@
 """Four depth planes: solid foreground, gameplay, small props, large scenery."""
 
+from functools import partial
+from math import sin
 from types import SimpleNamespace
 
 import numpy as np
 import pygame
 
 from .art import NurArt
+from .art import islands
 from .continuum import REGIONS, region_at
 from .scenery import TILE, scenery_tile, sky_surface
 
@@ -21,7 +24,7 @@ class Vistas(NurArt):
 
     def __init__(self,*args,**kwargs):
         super().__init__(*args,**kwargs)
-        self.sky=sky_surface(self.size,self.seed)
+        self.sky = islands.image("background/dreamlike_sky") or sky_surface(self.size, self.seed)
         self._grade=pygame.Surface((240,135))
         self._haze=pygame.Surface(self.size,pygame.SRCALPHA)
         self._shade_x=np.arange(240)[:,None]*4
@@ -29,7 +32,15 @@ class Vistas(NurArt):
 
     def set_seed(self,seed):
         super().set_seed(seed)
-        self.sky=sky_surface(self.size,self.seed)
+        if islands.image("background/dreamlike_sky") is None:
+            self.sky = sky_surface(self.size, self.seed)
+
+    def _scenery(self, plane, chunk, forest):
+        if plane != 1:
+            layer = islands.tile(plane, chunk, self.seed, forest)
+            if layer is not None:
+                return layer
+        return scenery_tile(plane, chunk, self.seed, forest)
 
     def background(self,index):
         # Inspection API; live scenery is anchored to chunks, not region addresses.
@@ -38,10 +49,10 @@ class Vistas(NurArt):
                 self._backgrounds.pop(next(iter(self._backgrounds)))
             chunk=int(REGIONS[index].start*self.parallax[0]//TILE)
             forest=biome(index)==3
-            self._backgrounds[index]=tuple(scenery_tile(n,chunk,self.seed,forest) for n in (4,3,1))
+            self._backgrounds[index]=tuple(self._scenery(n,chunk,forest) for n in (4,3,1))
         return self._backgrounds[index]
 
-    def _plane(self,screen,camera,plane,speed):
+    def _plane(self,screen,camera,plane,speed,drift_time=None):
         offset=round(camera*speed)
         first=offset//TILE
         for chunk in range(first,first+2):
@@ -49,13 +60,31 @@ class Vistas(NurArt):
             # never swaps it, fades it, or moves it relative to its own plane.
             world_x=(chunk+.5)*TILE/speed
             forest=biome(region_at(world_x).index)==3
-            image=scenery_tile(plane,chunk,self.seed,forest)
-            screen.blit(image,(chunk*TILE-offset,0))
+            x = chunk * TILE - offset
+            if plane == 3 and drift_time is not None and islands.image("background/dreamlike_sky") is not None:
+                islands.draw_islets(screen, x, chunk, self.seed, forest, drift_time)
+            else:
+                image=self._scenery(plane,chunk,forest)
+                screen.blit(image,(x,0))
 
-    def draw_background(self,screen,camera,index,time,player_x=None):
+    def draw_background(self,screen,camera,room,time,player_x=None,*,drift_time=None):
         screen.blit(self.sky,(0,0))
+        stars = islands.image("atmosphere/star_particles")
+        if stars is not None:
+            screen.blit(stars, (0, 0))
+        clouds = islands.image("atmosphere/floating_clouds")
+        if clouds is not None:
+            shift = 0 if drift_time is None else round(34 * sin(drift_time * 0.37))
+            screen.blit(clouds, (48 + shift, 44))
+            screen.blit(clouds, (512 + shift // 2, 112))
         self._plane(screen,camera,4,self.parallax[0])
-        self._plane(screen,camera,3,self.parallax[1])
+        self._plane(screen,camera,3,self.parallax[1],drift_time)
+        shift = 0 if drift_time is None else round(12 * sin(drift_time * 0.53))
+        for name, x, y in (("light_rays", 436 + shift, 6), ("wind_trails", 298 + 2 * shift, 140),
+                           ("floating_particles", 166 - shift, 111)):
+            veil = islands.image(f"atmosphere/{name}")
+            if veil is not None:
+                screen.blit(veil, (x, y))
 
     def draw_foreground(self,screen,camera,index,player,time):
         self._plane(screen,camera,1,self.parallax[-1])
@@ -69,6 +98,8 @@ class Vistas(NurArt):
         pygame.draw.ellipse(screen,(254,225,152),(round(x)-3,408,6,11))
         pygame.draw.circle(screen,(146,191,163) if visited else (247,201,123),(round(x)+13,441),3)
 
+    draw_island_terrain = staticmethod(islands.draw_island_terrain)
+
     def draw_world_terrain(self,screen,world,camera,light):
         for r in REGIONS:
             if r.start>camera+self.size[0]+100 or r.end<camera-100:
@@ -78,11 +109,8 @@ class Vistas(NurArt):
                 terrain_rects=lambda r=r:r.terrain,gate_body=None,crates=[c for c in world.crates if r.start<=c.body.position.x<r.end],
                 ropes=world.ropes if r.index==3 else (),time=world.time,
                 saw_positions=lambda r=r:[s for s in world.saw_positions() if r.start<=s[0]<r.end])
-            self.draw_terrain(screen,view,camera,light)
-            for rect in r.terrain:
-                if rect.h>30:
-                    colour=(171,186,127) if biome(r.index)==3 else (224,186,135)
-                    pygame.draw.line(screen,colour,(rect.x-camera,rect.y),(rect.x+rect.w-camera,rect.y),3)
+            skin = partial(self.draw_island_terrain, saws=view.level.saws) if view.level.saws else self.draw_island_terrain
+            self.draw_terrain(screen, view, camera, light, terrain_skin=skin)
             gate=world.gates.get(r.index)
             if gate and not gate['open']:
                 x=gate['rect'].x-camera

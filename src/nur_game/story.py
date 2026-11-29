@@ -14,6 +14,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from .config import FIRST_MEMORY_ROOM, MEMORY_CHAPTERS
+
 
 @dataclass(frozen=True)
 class Fragment:
@@ -44,7 +46,7 @@ FRAGMENTS: tuple[Fragment, ...] = (
         "Laci dapur. Kunci kecil bertuliskan nama yang tidak lagi kau kenali.",
         "Laci dapur kosong. Tulisan itu adalah tulisan tanganmu sendiri.",
         "dua nada: ibu",
-        10,
+        FIRST_MEMORY_ROOM + MEMORY_CHAPTERS.index(6),  # Ruang Kelas
         3000,
         405,
     ),
@@ -54,7 +56,7 @@ FRAGMENTS: tuple[Fragment, ...] = (
         "Tiga sendok gula. Dua cangkir air. Satu orang pulang sebelum air mendidih.",
         "Tiga sendok garam. Dua cangkir air. Satu orang tidak pernah pulang.",
         "dua nada: dapur",
-        16,
+        FIRST_MEMORY_ROOM + MEMORY_CHAPTERS.index(12),  # Hutan Penanda
         3000,
         405,
     ),
@@ -64,7 +66,7 @@ FRAGMENTS: tuple[Fragment, ...] = (
         "'Aku masih ingat jalan pulangnya.' — ditulis di bawah foto yang sama.",
         "'Aku tidak ingat siapa yang menuliskan ini.' — tulisan tangan yang sama.",
         "dua nada: diri",
-        25,
+        FIRST_MEMORY_ROOM + MEMORY_CHAPTERS.index(21),  # Lemari Kenangan
         3000,
         405,
     ),

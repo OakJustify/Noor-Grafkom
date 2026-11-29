@@ -11,14 +11,15 @@ import background
 import environmental_objects
 import structures
 import terrain
+import variants
 import vegetation
 from preview import write_previews
 
 
 DEFAULT_OUTPUT = Path(__file__).resolve().parents[2] / "assets" / "floating_islands"
-GROUPS = {module.__name__: module.SPRITES for module in
+GROUPS = {module.__name__: module.SPRITES | variants.SPRITES.get(module.__name__, {}) for module in
           (terrain, vegetation, structures, environmental_objects, background, atmosphere)}
-LANDINGS = {**terrain.LANDINGS, **structures.LANDINGS}
+LANDINGS = {**terrain.LANDINGS, **structures.LANDINGS, **variants.LANDINGS}
 
 
 def render(output):
@@ -39,6 +40,8 @@ def render(output):
             info = {"size": [width, height]}
             if name in LANDINGS:
                 info["landing"] = LANDINGS[name]
+            if name in variants.PIVOTS:
+                info["pivot"] = list(variants.PIVOTS[name])
             manifest[f"{group}/{name}.png"] = info
     (output / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     write_previews(output / "preview", images, GROUPS)

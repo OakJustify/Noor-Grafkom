@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 
+from . import config
 from .geometry import Level, Rect
 from .quests import QuestPlan
 from .journey import build_journey
@@ -65,7 +66,8 @@ SLICE_LEVELS: tuple[NurLevel, ...] = (
             (1600, 430),
             (Rect(-80, 460, 1860, 160), Rect(590, 400, 110, 18),
              Rect(700, 356, 200, 18), Rect(1090, 400, 100, 18), Rect(1190, 356, 200, 18)),
-            saws=((760, 427, 28, 55, 0.7), (1240, 427, 30, 70, 0.55)),
+            # Keep the full blade sweep past each low takeoff shelf.
+            saws=((784, 427, 28, 50, 0.7), (1276, 427, 30, 48, 0.55)),
         ),
         threats=(ThreatSpawn(1080, 425, 120, "dua nada: ibu", 0),),
     ),
@@ -78,7 +80,7 @@ SLICE_LEVELS: tuple[NurLevel, ...] = (
             1700,
             (130, 430),
             (1640, 430),
-            (Rect(-80, 460, 1860, 160), Rect(1180, 350, 240, 18)),
+            (Rect(-80, 460, 1860, 160), Rect(1180, 380, 240, 18)),
             crates=((570, 431, 58, 7),),
             gate=Rect(1120, 250, 28, 210),
             plate=Rect(860, 451, 190, 9),
@@ -130,9 +132,12 @@ SLICE_LEVELS: tuple[NurLevel, ...] = (
     ),
 )
 
-NUR_LEVELS = (SLICE_LEVELS[:4] + build_journey(NurLevel, ThreatSpawn)
-              + (replace(SLICE_LEVELS[4], act=6, level=replace(SLICE_LEVELS[4].level,
-                          title="29 / YANG MENYEBUT NAMA")),))
+_authored_chapters = build_journey(NurLevel, ThreatSpawn)
+_route = (SLICE_LEVELS[:config.FIRST_MEMORY_ROOM]
+          + tuple(_authored_chapters[i] for i in config.MEMORY_CHAPTERS)
+          + (replace(SLICE_LEVELS[-1], act=6),))
+NUR_LEVELS = tuple(replace(room, level=replace(room.level, title=f"{i:02d} / {room.name}"))
+                   for i, room in enumerate(_route, 1))
 
 
 def room_count() -> int:

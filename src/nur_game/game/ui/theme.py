@@ -1,18 +1,15 @@
-"""Warm-paper palette shared by every interface module."""
+"""Slate, bone and the single amber accent of Noor's island atlas."""
 
+NIGHT = (21, 29, 40)
+SLATE = (31, 44, 53)
+HOVER = (46, 61, 68)
+PRESSED = (38, 51, 60)
+EDGE = (115, 137, 138)
+CREAM = (243, 238, 216)
+CREAM_SOFT = (204, 214, 201)
+DISABLED = (164, 179, 179)
+GOLD = (224, 190, 123)
+GOLD_LIGHT = (238, 208, 147)
+SAGE = (166, 196, 179)
+TRACK = (73, 89, 99)
 PAPER = (233, 221, 197)
-PAPER_LIGHT = (243, 234, 214)
-PAPER_DARK = (214, 199, 171)
-EDGE = (170, 150, 116)
-EDGE_DARK = (142, 123, 92)
-INK = (47, 41, 33)
-INK_SOFT = (106, 95, 78)
-INK_FAINT = (139, 126, 105)
-GOLD = (176, 133, 66)
-GOLD_LIGHT = (208, 172, 108)
-NIGHT = (10, 16, 23)
-CREAM = (236, 225, 203)
-CREAM_SOFT = (176, 170, 154)
-
-DASH = 6
-GAP = 5

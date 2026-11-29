@@ -2,14 +2,27 @@ from itertools import pairwise
 
 import pytest
 
+from nur_game import config
 from nur_game.continuum import REGIONS, WORLD_WIDTH
 from nur_game.engine import DT
 from nur_game.physics import NurInput
+from nur_game.story import FRAGMENTS
 from scripts.playtest_continuum import run
 
 
+def test_short_route_keeps_the_opening_four_puzzle_families_and_story_fragments():
+    assert [r.source.name for r in REGIONS[:4]] == ['RUMAH', 'KORIDOR', 'DAPUR', 'LOTENG']
+    assert REGIONS[-1].source.name == 'YANG MENYEBUT NAMA'
+    assert config.BOSS_ARENA_ROOM == len(REGIONS) - 1
+    plans = [r.plan for r in REGIONS if r.plan]
+    assert len(plans) == 12
+    assert {plan.family for plan in plans} == {'absence', 'parallax', 'witness', 'fold'}
+    assert [REGIONS[f.room].source.name for f in FRAGMENTS] == ['RUMAH', 'RUANG KELAS', 'HUTAN PENANDA', 'LEMARI KENANGAN']
+    assert all(0 <= f.x < REGIONS[f.room].source.level.width for f in FRAGMENTS)
+
+
 def test_all_authored_plans_are_translated_without_changing_the_puzzles():
-    assert len(REGIONS)==29 and WORLD_WIDTH>100000
+    assert len(REGIONS) == 17 and WORLD_WIDTH == REGIONS[-1].end
     for r in REGIONS:
         if not r.plan:
             continue
@@ -70,17 +83,21 @@ def test_checkpoint_retry_keeps_open_paths_and_physics_identity(game):
     assert game.world.gates[4]['open'] and game.room==4
 
 
-def test_full_continuous_campaign_is_input_only_and_exceeds_fifteen_minutes(tmp_path):
+def test_full_continuous_campaign_is_input_only_and_about_half_as_long(tmp_path):
     report=run(tmp_path/'campaign.json')
     assert report['completed'] and report['error'] is None
     assert report['one_space_preserved']
     # A global phase persists across area borders instead of resetting to NYATA.
-    assert report['milestones']==144 and report['perception_shifts']==88
-    assert report['gameplay_seconds']>=900 and report['active_input_seconds']>=900
-    assert report['simulation']['transitions']==28
+    plans = [r.plan for r in REGIONS if r.plan]
+    assert report['milestones'] == sum(len(plan.order) for plan in plans)
+    assert report['perception_shifts'] >= 2 * len(plans)
+    full_route_seconds = 1204.833  # Original route, same input pilot and game speed.
+    assert .475 <= report['gameplay_seconds'] / full_route_seconds <= .525
+    assert report['active_input_seconds'] >= .93 * report['gameplay_seconds']
+    assert report['simulation']['transitions'] == len(REGIONS) - 1
     assert report['simulation']['lantern']['deaths']==0
     assert report['simulation']['lantern']['recoveries']==0
-    assert len(report['refuges_visited'])==29
+    assert report['refuges_visited'] == list(range(len(REGIONS)))
     assert len(report['observed_monster_forms'])==8
     assert report['maximum_onscreen_monsters']>=3
     assert len(report['simulation']['threats']['unlocked'])==8

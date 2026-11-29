@@ -6,22 +6,33 @@ visual/gameplay; bukan klaim bahwa kualitas artistik sudah selesai.**
 
 ## Jalankan
 
+Dari folder `Noor-Grafkom`:
+
 ```bash
-cd ~/Projects/03-projects/02-games/noor-grafkom/v4
-.venv-nur/bin/python src/play_nur.py --menu
+python main.py
 ```
+
+Tanpa argumen, perintah ini membuka menu. Launcher memakai Python dari `.venv-nur` jika tersedia, atau Python yang dipakai untuk menjalankan `main.py`. Argumen seperti `--room 3 --no-save` diteruskan ke gim. Lihat `python main.py --help` untuk daftar opsi.
 
 Jika membuat lingkungan baru:
 
 ```bash
 python3 -m venv .venv-nur
 .venv-nur/bin/python -m pip install -r requirements-nur.txt
-.venv-nur/bin/python src/play_nur.py --menu
+```
+
+Di Windows, pilih Python yang mendukung dependensi gim, lalu jalankan:
+
+```powershell
+python -m venv .venv-nur
+.\.venv-nur\Scripts\python.exe -m pip install -r requirements-nur.txt
 ```
 
 **C** di menu melanjutkan checkpoint; `--continue` juga tersedia.
-Save v4 berada di `saves/nur-v4.json`, terpisah dari save v3.
+Kampanye pendek memakai `saves/nur-v4-short.json`. Checkpoint lama di `saves/nur-v4.json` tetap utuh, tetapi tidak dimuat karena rute dan koordinatnya berbeda.
 `--no-save` menonaktifkan seluruh penulisan save.
+
+Rute otomatis yang sama mencapai ending dalam **9:51**, sebelumnya **20:05**. Durasi pemain bisa berbeda. Empat wilayah pembuka, empat jenis teka-teki, fragmen utama, dan ending tetap ada.
 
 ## Kontrol
 
@@ -45,9 +56,32 @@ gunakan ↑/↓ (←/→ di layar kesulitan) dan Enter. Esc kembali/keluar. Laya
 kesulitan (mudah/sedang/sulit), pengaturan suara, dan pause semuanya bisa
 diakses dari menu utama; pilihan kesulitan ikut tersimpan di checkpoint.
 
+**Papan Ingatan.** Di Rumah, jalan ke kanan melewati stasiun sumbu sampai
+muncul petunjuk **E · Papan Ingatan**. Amati empat kotak yang menyala, lalu
+klik kotak atau tekan **1 sampai 4** sesuai urutannya. Setiap sesi berisi dua
+atau tiga ronde. Pilih **Ulangi ronde** jika salah; **Esc** menutup papan.
+Papan bersifat opsional, dan waktu dunia berhenti selama papan terbuka.
+
+## Mode Debug Noor
+
+```bash
+python main.py --debug
+```
+
+Saat bermain, tekan **F1** untuk membuka panel tujuan teka-teki. Simulasi
+berhenti selama panel terbuka. **PageUp / PageDown** memilih tujuan secara
+melingkar, **Enter** memindahkan Noor jika pendaratan aman, dan **F1 / Esc**
+menutup panel. Jika tidak ada tempat mendarat yang aman, Noor tetap di tempat
+dan panel tetap terbuka. Tombol angka tetap dipakai oleh teka-teki.
+
+Sesi debug tidak menulis checkpoint. Tambahkan `--continue` untuk membaca
+checkpoint yang ada. Pengembang dapat menimpa
+`Game.on_teleport_to_puzzle(waypoint: PuzzleWaypoint) -> None` untuk menyiapkan
+uji coba setelah Noor tiba. Hook bawaan tidak mengubah progres atau inventaris.
+
 ## Yang berubah dari v3
 
-- **Dunia kontinu:** 29 wilayah, 112.360 px, terhubung dengan promenade terbuka.
+- **Dunia kontinu:** 17 wilayah, 61.720 px, terhubung dengan promenade terbuka.
   Pemain, peti, tali, puzzle, dan gerbang berada dalam satu Pymunk space.
   Melewati batas wilayah tidak memuat ulang ruang atau memindahkan pemain.
 - **Empat lapisan, nomor depan ke belakang:** **1** foreground opak,
@@ -63,16 +97,16 @@ diakses dari menu utama; pilihan kesulitan ikut tersimpan di checkpoint.
   dan akses glide. Suara batin tetap ditandai `NUR · DALAM HATI`.
 - **Loop opsional:** naik ke lookout, ambil pita, bawa ke stasiun berikutnya
   untuk sedikit cahaya tambahan. Glide dibatasi stamina.
-- **Mesin mematikan:** 28 rintangan di rute utama, bergiliran presser bertombol,
+- **Mesin mematikan:** 16 rintangan di rute utama, bergiliran presser bertombol,
   duri, semburan uap, balok jatuh berkawat, dan pendulum. Ada tanda bahaya,
   peringatan dan jendela untuk menghindar; lentera tidak membuat besi aman.
 - **Monster bertambah:** delapan bentuk berbeda, maksimum delapan calon per
-  wilayah. Terbuka bertahap pada 20 / 90 / 180 / 300 / 420 / 570 / 720 / 900 detik
+  wilayah. Terbuka bertahap pada 10 / 45 / 90 / 150 / 210 / 285 / 360 / 450 detik
   atau ketika charge melewati ambang masing-masing. Mengisi cahaya tidak
   menghapus variasi yang sudah terbuka. Serangan didahului peringatan 1,2 detik.
 - **Audio:** musik original, jump berpitch naik, landing lembut, dan lapisan
   stereo angin/dissonansi/napas sintetis yang berubah mengikuti cahaya.
-- **Puzzles dipertahankan:** apparition/absence, parallax, witness, fold; 144
+- **Puzzles dipertahankan:** apparition/absence, parallax, witness, fold; 72
   milestone. Gerbang yang telah dibuka tetap terbuka untuk perjalanan balik.
 - **Checkpoint v4:** posisi global, puzzle, persepsi, peti yang dipindah, perawatan,
   pita, stamina, letak lentera, dan progres akhir disimpan.
