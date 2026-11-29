@@ -209,48 +209,102 @@ class TerrainRenderer:
             sy = ry - int(visual_offset_y * scale)
             surface.blit(scaled, (sx, sy))
 
-    # Flat colours per material; stage 1-3 desaturate toward the void palette.
-    _MATERIAL_COLORS = {
-        "grass":  (96, 152, 64),
-        "soil":   (112, 80, 50),
-        "sand":   (198, 180, 122),
-        "gravel": (132, 124, 112),
+    # Stylized vector-art palette: flat, slightly dark, desaturated.
+    _CAP_COLORS = {
+        "grass":  (74, 112, 58),
+        "soil":   (96, 70, 48),
+        "sand":   (168, 146, 100),
+        "gravel": (108, 102, 96),
         "rock":   (88, 84, 90),
         "water":  (52, 108, 162),
     }
-    _GRASS_TOP = (128, 184, 84)
+    _CAP_EDGE = {
+        "grass":  (128, 164, 82),
+        "soil":   (140, 104, 72),
+        "sand":   (206, 184, 132),
+        "gravel": (146, 138, 128),
+        "rock":   (126, 122, 130),
+    }
+    _SOIL_BANDS = ((86, 64, 48), (58, 44, 36))  # near surface, deeper
+    _ROCK = (40, 37, 44)
+    _OUTLINE = (16, 14, 16)
+    _WATER = (44, 88, 132)
+    _WATER_EDGE = (96, 148, 184)
     _STAGE_MULT = ((1.0, 1.0, 1.0), (0.92, 0.90, 0.78),
                    (0.80, 0.72, 0.92), (0.55, 0.50, 0.62))
 
+    @classmethod
+    def _mul(cls, color, stage, alpha=255):
+        mr, mg, mb = cls._STAGE_MULT[min(stage, 3)]
+        return (int(color[0] * mr), int(color[1] * mg), int(color[2] * mb), alpha)
+
+    @staticmethod
+    def _smooth_surface(ys, ts):
+        """Round the quantised steps so hills read as smooth vector curves.
+
+        Deviation from the collision surface is clamped to half a tile.
+        """
+        out = list(ys)
+        for i in range(1, len(ys) - 1):
+            avg = (ys[i - 1] + ys[i] * 2 + ys[i + 1]) / 4.0
+            out[i] = min(max(avg, ys[i] - ts * 0.5), ys[i] + ts * 0.5)
+        return out
+
     def _build_tile_surface(self, tiles, stage):
-        """Render the whole material map once into an offscreen surface."""
+        """Render the material map as stylized vector terrain (once)."""
         ts = int(tiles["tile_size"])
-        surface_y = tiles["surface_y"]
         materials = tiles["materials"]
         rows = len(materials[0]) if materials else 0
-        top = min(surface_y)
-        height = int(max(surface_y) - top) + rows * ts
-        surf = pygame.Surface((len(surface_y) * ts, height), pygame.SRCALPHA)
-        mr, mg, mb = self._STAGE_MULT[min(stage, 3)]
+        ys = self._smooth_surface(tiles["surface_y"], ts)
+        top = min(ys)
+        n = len(ys)
+        height = int(max(ys) - top) + rows * ts
+        surf = pygame.Surface((n * ts, height), pygame.SRCALPHA)
 
-        for col, sy in enumerate(surface_y):
-            base_y = int(sy - top)
-            for row in range(rows):
-                mat = materials[col][row]
-                r, g, b = self._MATERIAL_COLORS.get(mat, (90, 80, 70))
-                # Deterministic per-tile brightness noise.
-                v = ((col * 73856093 ^ row * 19349663) & 7) - 3
-                color = (
-                    max(0, min(255, int(r * mr) + v * 3)),
-                    max(0, min(255, int(g * mg) + v * 3)),
-                    max(0, min(255, int(b * mb) + v * 3)),
-                )
-                alpha = 210 if mat == "water" else 255
-                pygame.draw.rect(surf, (*color, alpha),
-                                 (col * ts, base_y + row * ts, ts, ts))
-            if materials[col][0] == "grass":
-                pygame.draw.rect(surf, (*self._GRASS_TOP, 255),
-                                 (col * ts, base_y, ts, max(2, ts // 4)))
+        # Surface polyline (column centres) and closed silhouette.
+        pts = [(c * ts + ts // 2, ys[c] - top) for c in range(n)]
+        bottom = height
+
+        def band(offset, color):
+            b = [(x, y + offset) for (x, y) in pts]
+            pygame.draw.polygon(surf, color, b + [(n * ts, bottom), (0, bottom)])
+
+        # Layered strips follow the contour: soil near surface, rock below.
+        def strip(off_a, off_b, color):
+            a = [(x, y + off_a) for (x, y) in pts]
+            b = [(x, y + off_b) for (x, y) in reversed(pts)]
+            pygame.draw.polygon(surf, color, a + b)
+
+        strip(ts * 4, bottom, self._mul(self._ROCK, stage))
+        strip(ts * 1.5, ts * 4, self._mul(self._SOIL_BANDS[1], stage))
+        strip(0, ts * 1.5, self._mul(self._SOIL_BANDS[0], stage))
+
+        # Cap strip per material run (grass / sand / rock / water).
+        cap_t = ts * 0.55
+        run_start = 0
+        for c in range(1, n + 1):
+            if c < n and materials[c][0] == materials[run_start][0]:
+                continue
+            mat = materials[run_start][0]
+            a, b = run_start, c - 1
+            top_pts = [(a * ts, ys[a] - top)]
+            top_pts += [(i * ts + ts // 2, ys[i] - top) for i in range(a, b + 1)]
+            top_pts += [((b + 1) * ts, ys[b] - top)]
+            if mat == "water":
+                poly = top_pts + [(x, y + ts) for (x, y) in reversed(top_pts)]
+                pygame.draw.polygon(surf, self._mul(self._WATER, stage, 190), poly)
+                pygame.draw.lines(surf, self._mul(self._WATER_EDGE, stage),
+                                  False, top_pts, 2)
+            else:
+                poly = top_pts + [(x, y + cap_t) for (x, y) in reversed(top_pts)]
+                pygame.draw.polygon(surf, self._mul(self._CAP_COLORS[mat], stage), poly)
+                edge = self._CAP_EDGE.get(mat)
+                if edge:
+                    pygame.draw.lines(surf, self._mul(edge, stage), False, top_pts, 2)
+            run_start = c
+
+        # Dark outline along the whole silhouette.
+        pygame.draw.lines(surf, self._mul(self._OUTLINE, stage), False, pts, 2)
         return surf, top
 
     def draw_tiles(self, surface, camera, tiles, sanity: float = 0.0):

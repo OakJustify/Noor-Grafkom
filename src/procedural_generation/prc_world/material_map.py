@@ -13,8 +13,8 @@ from typing import List
 from .hydrology import Hydrology
 from .world_fields import WorldFields
 
-TILE_SIZE = 16
-DEPTH_ROWS = 24
+TILE_SIZE = 32
+DEPTH_ROWS = 12
 GROUND_Y = 640.0
 
 MATERIALS = ("grass", "soil", "sand", "gravel", "rock", "water")
@@ -64,7 +64,8 @@ def build_material_map(fields: WorldFields, hydro: Hydrology,
     for i in range(n):
         left = elev[i - 1] if i > 0 else elev[i]
         right = elev[i + 1] if i < n - 1 else elev[i]
-        slope = abs(float(right - left)) * 0.5
+        # Slope per 16px regardless of tile size, so material thresholds stay put.
+        slope = abs(float(right - left)) * (8.0 / tile_size)
         water = bool(hydro.river[i] or hydro.lake[i])
         top = _surface_material(
             float(fields.moisture[i]), float(fields.rock[i]),
