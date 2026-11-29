@@ -21,11 +21,11 @@ class Camera:
         desired_y = ty - C.SCREEN_H / 2
         self.x += (desired_x - self.x) * min(1.0, C.CAMERA_LERP_X * dt)
         self.y += (desired_y - self.y) * min(1.0, C.CAMERA_LERP_Y * dt)
-        # clamp
+        # clamp x
         self.x = max(self.x, 0)
         if self.x > self.level_width - C.SCREEN_W:
             self.x = max(0, self.level_width - C.SCREEN_W)
-        self.y = max(self.y, 0)
+        # remove y clamp to allow vertical levels
 
     def apply(self, pos):
         return (pos[0] - self.x, pos[1] - self.y)

@@ -1,0 +1,10 @@
+{
+  "assets": {
+    "terrain": [
+      {
+        "id": "l2_terrain_soil_island",
+        "variants": ["classic", "plateau", "terraced", "rounded", "rugged", "hilly"]
+      }
+    ]
+  }
+}

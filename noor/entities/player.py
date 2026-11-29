@@ -27,11 +27,19 @@ class Player:
         self.stamina = self.STAMINA_MAX
         self.running = False
         self.run_locked = False
+        # Track the platform we're standing on to prevent sudden falls at edges
+        self._standing_on = None  # (px, py, pw) of current platform
 
     def rect(self):
         return (self.x, self.y, self.width, self.height)
 
     def update(self, dt, inp, platforms, speed_mult=1.0):
+        # Store previous position for swept collision
+        prev_x = self.x
+        prev_y = self.y
+        prev_bottom = prev_y + self.height
+        prev_on_ground = self.on_ground
+
         # horizontal
         move = 0
         if inp.left:
@@ -68,19 +76,35 @@ class Player:
             self.coyote = 0.0
         # Ketinggian lompatan konsisten: tidak dipotong saat tombol dilepas.
         # (variabel jump dihapus agar spam tombol Space menghasilkan lompatan sama)
-        # apply
+        # apply movement
         self.x += self.vx * dt
         self.y += self.vy * dt
         self.on_ground = False
-        # platforms (including ground platforms provided by level data)
+        # --- Platform collision with swept check and platform tracking ---
+        best_platform = None
+        best_py = -1
         for p in platforms:
             px, py, pw, _ph = p
-            if (self.x + self.width > px and self.x < px + pw and
-                    self.y + self.height >= py and self.y + self.height <= py + max(_ph, 80) and
-                    self.vy >= 0):
-                self.y = py - self.height
-                self.vy = 0
-                self.on_ground = True
+            # Horizontal overlap (use current x for standing, prev_x for landing detection)
+            horiz_overlap = (self.x + self.width > px and self.x < px + pw)
+            # Vertical: check if we crossed the platform top this frame
+            bottom = self.y + self.height
+            crossed_top = (prev_bottom <= py and bottom >= py and self.vy >= 0)
+            # Also allow landing if already overlapping vertically (standing on it)
+            vertical_overlap = (bottom >= py and bottom <= py + 80 and self.vy >= 0)
+            if horiz_overlap and (crossed_top or vertical_overlap):
+                # Prefer highest platform (lowest py value = visually highest)
+                if best_platform is None or py < best_py:
+                    best_platform = (px, py, pw)
+                    best_py = py
+        if best_platform:
+            px, py, pw = best_platform
+            self.y = py - self.height
+            self.vy = 0
+            self.on_ground = True
+            self._standing_on = best_platform
+        else:
+            self._standing_on = None
         # bounds
         self.x = max(self.x, 0)
         # stamina drain while running

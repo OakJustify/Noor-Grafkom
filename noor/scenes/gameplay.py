@@ -14,6 +14,7 @@ from noor.entities.monster import Monster
 from noor.entities.player import Player
 from noor.entities.props import Prop
 from noor.gfx.environment import draw_layer1, draw_layer3, draw_layer4
+from noor.gfx.terrain import create_terrain_renderer
 from noor.gfx.player_sprite import PlayerSprite
 from noor.systems.camera import Camera
 from noor.systems.checkpoint import CheckpointSystem
@@ -43,20 +44,106 @@ try:
 except Exception:  # noqa: BLE001
     apply_lighting = None
 
-_PG = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "src", "procedural-generation", "prc-platform")
-if _PG not in sys.path:
-    sys.path.insert(0, _PG)
+# Try prc-world integration (package path)
+PW_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "src")
+if PW_PATH not in sys.path:
+    sys.path.insert(0, PW_PATH)
 try:
-    from generator import generate_level  # type: ignore
+    from procedural_generation.prc_world import create_world_generator
+    PRC_WORLD_AVAILABLE = True
 except Exception:  # noqa: BLE001
-    generate_level = None
+    PRC_WORLD_AVAILABLE = False
+    create_world_generator = None
 
-_ANIM = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "src", "procedural-generation", "prc-animation")
+
+
+def _terrain_to_level_dict(terrain, stage: int, level_id: str) -> dict:
+    """Convert LevelTerrain to legacy level dict format."""
+    platforms = []
+    for p in terrain.platforms:
+        platforms.append({
+            "x": int(p.x),
+            "y": int(p.y),
+            "w": int(p.width),
+            "h": int(p.height),
+            "type": p.layer_type.lower(),
+            "island": {
+                "top": p.island_top,
+                "middle": p.island_middle,
+                "bottom": p.island_bottom,
+                "flip": p.island_flip,
+            },
+        })
+
+    fragments = []
+    for i, f in enumerate(terrain.fragments):
+        fragments.append({
+            "id": f"{terrain.zone_id}_{f.fragment_type.value.lower()}_{i}",
+            "x": int(f.world_pos.x),
+            "y": int(f.world_pos.y),
+            "type": f.fragment_type.value.lower(),
+            "sanity_reward": f.sanity_reward,
+        })
+
+    checkpoints = []
+    ground_platforms = [p for p in terrain.platforms if p.layer_type == "GROUND"]
+    ground_platforms.sort(key=lambda p: p.x)
+
+    tiles = getattr(terrain, "tiles", None)
+    if tiles:
+        length = int(tiles["x0"] + len(tiles["surface_y"]) * tiles["tile_size"])
+    else:
+        length = int(terrain.biome.terrain_amplitude * 100 + 8000)
+
+    spawn_x, spawn_y = 160, 600
+    if ground_platforms:
+        p0 = next((p for p in ground_platforms if p.width >= 80), ground_platforms[0])
+        spawn_x = int(p0.x + min(40, p0.width * 0.5))
+        spawn_y = int(p0.y - 60)
+
+    # Checkpoint every 2800px, snapped to the nearest ground platform.
+    if ground_platforms:
+        cx = spawn_x + 400
+        idx = 1
+        while cx < length - 300 and idx <= 8:
+            p = min(ground_platforms,
+                    key=lambda q: abs(q.x + q.width * 0.5 - cx))
+            checkpoints.append({
+                "id": f"CP-{idx}",
+                "x": int(p.x + p.width * 0.5),
+                "y": int(p.y),
+            })
+            cx += 2800
+            idx += 1
+
+    exit_x = max(spawn_x + 400, length - 200)
+
+    return {
+        "stage": stage,
+        "length_px": length,
+        "spawn": [spawn_x, spawn_y],
+        "platforms": platforms,
+        "tiles": tiles,
+        "fragments": fragments,
+        "checkpoints": checkpoints,
+        "exits": [{"x": exit_x, "to_level": "procedural"}],
+        "monsters": [],
+        "props": [],
+        "zone_id": terrain.zone_id,
+        "world_sanity": terrain.world_sanity,
+        "biome": terrain.biome.id.value,
+    }
+
+_ANIM = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "src", "procedural_generation", "prc_animation")
 if _ANIM not in sys.path:
     sys.path.insert(0, _ANIM)
 try:
-    from creature_anim import CreatureAnimator, SecondaryMotion, make_spec  # type: ignore
-    from creature_draw import draw_creature  # type: ignore
+    from creature_anim import CreatureAnimator, make_spec  # type: ignore
+    SecondaryMotion = None
+    try:
+        from creature_draw import draw_creature  # type: ignore
+    except ImportError:
+        draw_creature = None
 except Exception:  # noqa: BLE001
     CreatureAnimator = None
     SecondaryMotion = None
@@ -74,16 +161,15 @@ except Exception:  # noqa: BLE001
 
 def _generate_level(stage=1, seed=0, level_id="procedural"):
     """Generate a full level dict — all procedural, no JSON files."""
-    if generate_level is None:
-        # Absolute fallback: flat ground + a few platforms.
-        return _fallback_level(stage)
-    return generate_level(
-        seed=seed,
-        length=12800,
-        difficulty="medium",
-        stage=stage,
-        level_id=level_id,
-    )
+    world_gen = create_world_generator(seed=seed) if PRC_WORLD_AVAILABLE else None
+    if world_gen is not None:
+        world_sanity = max(0.0, 100.0 - (stage - 1) * 25.0)
+        zone = world_gen.get_current_zone(world_sanity)
+        terrain = world_gen.generate_zone(zone.zone_id, world_sanity)
+        return _terrain_to_level_dict(terrain, stage, level_id)
+
+    # Absolute fallback: flat ground + a few platforms.
+    return _fallback_level(stage)
 
 
 def _fallback_level(stage):
@@ -169,6 +255,7 @@ class GameplayScene:
         self.font = pygame.font.SysFont(None, 24)
         self.dev = DevMode() if DevMode is not None else None
         self.player_motion = SecondaryMotion() if SecondaryMotion else None
+        self.terrain_renderer = create_terrain_renderer(rng_seed=int(self.game.state.get("rng_seed", 0)))
         self.ambient = []
         if level_id == "procedural":
             self._spawn_ambient()
@@ -231,18 +318,20 @@ class GameplayScene:
         if CreatureAnimator is None or draw_creature is None:
             return
         candidates = [p for p in self.platforms if p[2] >= 220 and p[0] > 500]
-        if len(candidates) < 3:
+        if not candidates:
             return
-        picks = [candidates[int(len(candidates) * f)] for f in (0.25, 0.5, 0.75)]
         kinds = ("biped", "quadruped", "floating")
         colors = ((208, 198, 176), (188, 196, 170), (200, 214, 235))
-        for i, (kind, (px, py, pw, _ph)) in enumerate(zip(kinds, picks)):
+        for i, kind in enumerate(kinds):
+            frac = (0.25, 0.5, 0.75)[i]
+            px, py, pw, _ph = candidates[min(int(len(candidates) * frac), len(candidates) - 1)]
+            cx = px + pw * frac
             anchor_y = py - 110.0 if kind == "floating" else py
             spec = make_spec(kind, scale=0.9, color=colors[i])
-            anim = CreatureAnimator(spec, px + pw / 2, anchor_y, seed=i * 7 + 3)
+            anim = CreatureAnimator(spec, cx, anchor_y, seed=i * 7 + 3)
             self.ambient.append({
                 "kind": kind,
-                "x": px + pw / 2,
+                "x": cx,
                 "y": anchor_y,
                 "vx": 26.0 + i * 4.0,
                 "min_x": px + 40,
@@ -343,12 +432,14 @@ class GameplayScene:
             self.audio.cue("jump")
         elif not was_ground and self.player.on_ground:
             self.audio.cue("land")
-        # interact fragments (once per id)
+        # interact fragments (once per id) — world objects sit on the surface,
+        # so measure from the player's feet.
+        feet_y = self.player.y + self.player.height
         if self.inp.interact:
             for fr in self.level.get("fragments", []):
                 if fr["id"] in self.collected_fragments:
                     continue
-                if abs(fr["x"] - self.player.x) < C.INTERACT_RANGE and abs(fr["y"] - self.player.y) < C.INTERACT_RANGE:
+                if abs(fr["x"] - self.player.x) < C.INTERACT_RANGE and abs(fr["y"] - feet_y) < C.INTERACT_RANGE:
                     self.fragments.collect(fr["id"])
                     self.collected_fragments.add(fr["id"])
                     self.game.state["fragments_collected"] = sorted(self.collected_fragments)
@@ -357,7 +448,7 @@ class GameplayScene:
         # checkpoint activation
         for cp in self.level.get("checkpoints", []):
             if (abs(cp["x"] - self.player.x) < C.INTERACT_RANGE
-                    and abs(cp["y"] - self.player.y) < C.INTERACT_RANGE
+                    and abs(cp["y"] - feet_y) < C.INTERACT_RANGE
                     and self.checkpoint.active_id != cp["id"]):
                 self.checkpoint.activate(cp["id"], (cp["x"], cp["y"]))
                 self.game.state["checkpoint_id"] = cp["id"]
@@ -480,11 +571,11 @@ class GameplayScene:
         if self.player.y > C.SCREEN_H + 400:
             self._respawn()
             return
-        # exit check
+        # exit check — endless: exit always regenerates a procedural level
         if not self.transitioning:
             for ex in self.level.get("exits", []):
                 if self.player.x >= ex["x"]:
-                    self._go_to_level(ex.get("to_level", "procedural"))
+                    self._go_to_level(ex.get("to_level") or "procedural")
                     return
 
     def _respawn(self):
@@ -516,9 +607,18 @@ class GameplayScene:
         overlay = pygame.Surface((C.SCREEN_W, C.SCREEN_H), pygame.SRCALPHA)
         overlay.fill((*pal[stage - 1], 40))
         surface.blit(overlay, (0, 0))
-        for (x, y, w, h) in self.platforms:
-            rx, ry = self.camera.apply((x, y))
-            pygame.draw.rect(surface, (90, 80, 70), (rx, ry, w, h))
+        self._draw_platforms(surface)
+        self._draw_decorations(surface)
+
+    def _draw_decorations(self, surface):
+        """Draw decorative terrain elements (floating islands, rocks, etc.)."""
+        if not hasattr(self, 'terrain_renderer'):
+            return
+        stage = self.level.get("stage", 1)
+        sanity = self.sanity.s_eff if hasattr(self.sanity, "s_eff") else 0
+        visual_stage = 3 if sanity >= 75 else (2 if sanity >= 50 else (1 if sanity >= 25 else 0))
+        
+        # Draw platform-based decorations (fragments, props, monsters)
         for fr in self.level.get("fragments", []):
             if fr["id"] in self.collected_fragments:
                 continue
@@ -539,6 +639,8 @@ class GameplayScene:
                 pygame.draw.rect(surface, (60, 40, 50), (rx, ry, 40, 80))
         for c in self.ambient:
             draw_creature(surface, c["anim"], (-self.camera.x, -self.camera.y))
+        
+        # Player rendering
         mx, my = self.player_motion.offset() if self.player_motion else (0.0, 0.0)
         if self.player_sprite.available():
             frame, pivot = self.player_sprite.get_frame()
@@ -578,3 +680,24 @@ class GameplayScene:
             apply_lighting(surface, pygame.time.get_ticks() / 1000.0)
         if self.dev is not None:
             self.dev.draw(surface, self)
+
+    def _draw_platforms(self, surface):
+        """Draw all platforms using terrain assets."""
+        stage = self.level.get("stage", 1)
+        sanity = self.sanity.s_eff if hasattr(self.sanity, "s_eff") else 0
+        tiles = self.level.get("tiles")
+        if tiles:
+            self.terrain_renderer.draw_tiles(surface, self.camera, tiles, sanity)
+            return
+        for (x, y, w, h) in self.platforms:
+            # Need to get platform type and island variant from level data
+            ptype = "solid"
+            island = None
+            for p in self.level.get("platforms", []):
+                if p["x"] == x and p["y"] == y and p["w"] == w:
+                    ptype = p.get("type", "solid")
+                    island = p.get("island")
+                    break
+            self.terrain_renderer.draw_platform(
+                surface, self.camera, x, y, w, h, ptype, stage, sanity, island
+            )

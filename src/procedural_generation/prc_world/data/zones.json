@@ -1,0 +1,174 @@
+{
+  "zones": [
+    {
+      "zone_id": "zone_01_warmth_entry",
+      "biome": "SAFE_HAVEN",
+      "x_range": [0, 800],
+      "sanity_threshold": 100,
+      "landmark": "WARMTH_ALTAR",
+      "territory_center": [400, 100],
+      "difficulty_tier": 1,
+      "fragment_density": 0.8,
+      "connecting_zones": ["zone_02_temperate_grove"]
+    },
+    {
+      "zone_id": "zone_02_temperate_grove",
+      "biome": "TEMPERATE_GROVE",
+      "x_range": [800, 2200],
+      "sanity_threshold": 100,
+      "landmark": "OLD_OAK",
+      "territory_center": [1500, 150],
+      "difficulty_tier": 1,
+      "fragment_density": 1.0,
+      "connecting_zones": ["zone_03_arid_canyon"]
+    },
+    {
+      "zone_id": "zone_03_arid_canyon",
+      "biome": "ARID_CANYON",
+      "x_range": [2200, 3800],
+      "sanity_threshold": 75,
+      "landmark": "SUN_DIAL",
+      "territory_center": [3000, 50],
+      "difficulty_tier": 2,
+      "fragment_density": 1.2,
+      "connecting_zones": ["zone_04_swamp_mire"]
+    },
+    {
+      "zone_id": "zone_04_swamp_mire",
+      "biome": "SWAMP_MIRE",
+      "x_range": [3800, 5000],
+      "sanity_threshold": 75,
+      "landmark": "WEEPING_WILLOW",
+      "territory_center": [4400, 200],
+      "difficulty_tier": 2,
+      "fragment_density": 1.5,
+      "connecting_zones": ["zone_05_boreal_taiga"]
+    },
+    {
+      "zone_id": "zone_05_boreal_taiga",
+      "biome": "BOREAL_TAIGA",
+      "x_range": [5000, 6500],
+      "sanity_threshold": 50,
+      "landmark": "FROZEN_SPIRE",
+      "territory_center": [5750, 80],
+      "difficulty_tier": 3,
+      "fragment_density": 1.8,
+      "connecting_zones": ["zone_06_void_ruins"]
+    },
+    {
+      "zone_id": "zone_06_void_ruins",
+      "biome": "VOID_RUINS",
+      "x_range": [6500, 8000],
+      "sanity_threshold": 25,
+      "landmark": "SHATTERED_GATE",
+      "territory_center": [7250, 100],
+      "difficulty_tier": 4,
+      "fragment_density": 2.0,
+      "connecting_zones": ["zone_07_end_void"]
+    },
+    {
+      "zone_id": "zone_07_end_void",
+      "biome": "END_VOID",
+      "x_range": [8000, 9000],
+      "sanity_threshold": 0,
+      "landmark": "FINAL_THRESHOLD",
+      "territory_center": [8500, 0],
+      "difficulty_tier": 4,
+      "fragment_density": 0.0,
+      "connecting_zones": []
+    }
+  ],
+  "landmarks": {
+    "WARMTH_ALTAR": {
+      "landmark_id": "WARMTH_ALTAR",
+      "landmark_type": "ALTAR",
+      "world_pos": [400, 80],
+      "unlock_sanity": 100,
+      "visual_states": {
+        "1": {"sprite": "altar_warm", "particles": "warm_motes", "audio": "chime_soft"},
+        "2": {"sprite": "altar_cracked", "particles": "void_dust", "audio": "chime_distorted"},
+        "3": {"sprite": "altar_fractured", "particles": "glitch_shards", "audio": "silence"},
+        "4": {"sprite": "altar_transcended", "particles": "light_rays", "audio": "choir"}
+      },
+      "associated_cutscene": "warmth"
+    },
+    "OLD_OAK": {
+      "landmark_id": "OLD_OAK",
+      "landmark_type": "TREE",
+      "world_pos": [1500, 120],
+      "unlock_sanity": 100,
+      "visual_states": {
+        "1": {"sprite": "oak_healthy", "particles": "pollen", "audio": "birds"},
+        "2": {"sprite": "oak_cracked", "particles": "void_dust", "audio": "wind_distorted"},
+        "3": {"sprite": "oak_inverted", "particles": "glitch_leaves", "audio": "silence"},
+        "4": {"sprite": "oak_transcended", "particles": "light_rays", "audio": "choir"}
+      },
+      "associated_cutscene": "fractured"
+    },
+    "SUN_DIAL": {
+      "landmark_id": "SUN_DIAL",
+      "landmark_type": "SPIRE",
+      "world_pos": [3000, 40],
+      "unlock_sanity": 75,
+      "visual_states": {
+        "1": {"sprite": "sundial_intact", "particles": "heat_shimmer", "audio": "wind_howl"},
+        "2": {"sprite": "sundial_cracked", "particles": "void_dust", "audio": "wind_howl_distorted"},
+        "3": {"sprite": "sundial_fractured", "particles": "glitch_shards", "audio": "silence"},
+        "4": {"sprite": "sundial_transcended", "particles": "light_rays", "audio": "choir"}
+      },
+      "associated_cutscene": "fractured"
+    },
+    "WEEPING_WILLOW": {
+      "landmark_id": "WEEPING_WILLOW",
+      "landmark_type": "TREE",
+      "world_pos": [4400, 180],
+      "unlock_sanity": 75,
+      "visual_states": {
+        "1": {"sprite": "willow_weeping", "particles": "tears", "audio": "water_drip"},
+        "2": {"sprite": "willow_cracked", "particles": "void_dust", "audio": "water_distorted"},
+        "3": {"sprite": "willow_mirrored", "particles": "glitch_shards", "audio": "silence"},
+        "4": {"sprite": "willow_transcended", "particles": "light_rays", "audio": "choir"}
+      },
+      "associated_cutscene": "labyrinth"
+    },
+    "FROZEN_SPIRE": {
+      "landmark_id": "FROZEN_SPIRE",
+      "landmark_type": "SPIRE",
+      "world_pos": [5750, 60],
+      "unlock_sanity": 50,
+      "visual_states": {
+        "1": {"sprite": "spire_frozen", "particles": "ice_crystals", "audio": "wind_creak"},
+        "2": {"sprite": "spire_cracked", "particles": "void_dust", "audio": "wind_creak_distorted"},
+        "3": {"sprite": "spire_inverted", "particles": "glitch_shards", "audio": "silence"},
+        "4": {"sprite": "spire_transcended", "particles": "light_rays", "audio": "choir"}
+      },
+      "associated_cutscene": "labyrinth"
+    },
+    "SHATTERED_GATE": {
+      "landmark_id": "SHATTERED_GATE",
+      "landmark_type": "GATE",
+      "world_pos": [7250, 80],
+      "unlock_sanity": 25,
+      "visual_states": {
+        "1": {"sprite": "gate_shattered", "particles": "void_motes", "audio": "low_hum"},
+        "2": {"sprite": "gate_cracked", "particles": "void_dust", "audio": "low_hum_distorted"},
+        "3": {"sprite": "gate_fractured", "particles": "glitch_shards", "audio": "silence"},
+        "4": {"sprite": "gate_transcended", "particles": "light_rays", "audio": "choir"}
+      },
+      "associated_cutscene": "end"
+    },
+    "FINAL_THRESHOLD": {
+      "landmark_id": "FINAL_THRESHOLD",
+      "landmark_type": "THRESHOLD",
+      "world_pos": [8500, 0],
+      "unlock_sanity": 0,
+      "visual_states": {
+        "1": {"sprite": "threshold_void", "particles": "void_motes", "audio": "silence"},
+        "2": {"sprite": "threshold_void", "particles": "void_motes", "audio": "silence"},
+        "3": {"sprite": "threshold_void", "particles": "void_motes", "audio": "silence"},
+        "4": {"sprite": "threshold_transcended", "particles": "light_rays", "audio": "choir"}
+      },
+      "associated_cutscene": "end"
+    }
+  }
+}

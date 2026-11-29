@@ -1,0 +1,86 @@
+{
+  "fragment_types": [
+    {
+      "id": "MEMORY",
+      "name": "Memory Fragment",
+      "sanity_reward": 0.5,
+      "color": [255, 220, 180],
+      "rarity": "common",
+      "description": "A fleeting memory of warmth"
+    },
+    {
+      "id": "ESSENCE",
+      "name": "Essence Fragment",
+      "sanity_reward": 2.0,
+      "color": [200, 150, 255],
+      "rarity": "uncommon",
+      "description": "Concentrated essence of a moment"
+    },
+    {
+      "id": "SHARD",
+      "name": "Sanity Shard",
+      "sanity_reward": 8.0,
+      "color": [150, 100, 255],
+      "rarity": "rare",
+      "description": "A shard of preserved sanity"
+    },
+    {
+      "id": "CORE",
+      "name": "Core Fragment",
+      "sanity_reward": 25.0,
+      "color": [255, 100, 200],
+      "rarity": "unique",
+      "description": "The heart of a landmark's power"
+    }
+  ],
+  "zone_distribution": {
+    "zone_01_warmth_entry": {
+      "MEMORY": 12,
+      "ESSENCE": 4,
+      "SHARD": 1,
+      "CORE": 1
+    },
+    "zone_02_temperate_grove": {
+      "MEMORY": 15,
+      "ESSENCE": 5,
+      "SHARD": 2,
+      "CORE": 1
+    },
+    "zone_03_arid_canyon": {
+      "MEMORY": 10,
+      "ESSENCE": 6,
+      "SHARD": 2,
+      "CORE": 1
+    },
+    "zone_04_swamp_mire": {
+      "MEMORY": 12,
+      "ESSENCE": 6,
+      "SHARD": 3,
+      "CORE": 1
+    },
+    "zone_05_boreal_taiga": {
+      "MEMORY": 8,
+      "ESSENCE": 7,
+      "SHARD": 3,
+      "CORE": 1
+    },
+    "zone_06_void_ruins": {
+      "MEMORY": 5,
+      "ESSENCE": 8,
+      "SHARD": 4,
+      "CORE": 1
+    },
+    "zone_07_end_void": {
+      "MEMORY": 0,
+      "ESSENCE": 0,
+      "SHARD": 0,
+      "CORE": 0
+    }
+  },
+  "guardian_archetypes": {
+    "MEMORY": null,
+    "ESSENCE": "scavenger",
+    "SHARD": "territorial",
+    "CORE": "guardian"
+  }
+}
