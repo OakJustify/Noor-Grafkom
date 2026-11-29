@@ -202,8 +202,8 @@ class PersistenceMixin:
             for pid,state in puzzle_progress.items():
                 if pid in self.legacy_puzzle_manager.puzzles:
                     puzzle = self.legacy_puzzle_manager.puzzles.get(pid)
-if puzzle:
-    puzzle.load_state(state)
+                    if puzzle:
+                        puzzle.load_state(state)
         self.state='ending' if finale and finale['done'] else 'playing'
         self.player_animation=WispAnimation()
         self.camera=max(0,min(WORLD_WIDTH-960,x-288))

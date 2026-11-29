@@ -1,0 +1,291 @@
+{
+  "terrain/floating_soil_islands.png": {
+    "size": [
+      520,
+      248
+    ],
+    "landing": [
+      [
+        18,
+        502,
+        34
+      ]
+    ]
+  },
+  "terrain/broken_island_edges.png": {
+    "size": [
+      244,
+      186
+    ],
+    "landing": [
+      [
+        14,
+        158,
+        26
+      ]
+    ]
+  },
+  "terrain/floating_stone_platforms.png": {
+    "size": [
+      312,
+      104
+    ],
+    "landing": [
+      [
+        14,
+        298,
+        19
+      ]
+    ]
+  },
+  "terrain/jagged_rocks.png": {
+    "size": [
+      186,
+      148
+    ]
+  },
+  "terrain/hanging_cliffs.png": {
+    "size": [
+      352,
+      292
+    ],
+    "landing": [
+      [
+        15,
+        337,
+        29
+      ]
+    ]
+  },
+  "terrain/suspended_pebbles.png": {
+    "size": [
+      182,
+      140
+    ]
+  },
+  "terrain/cracked_ground.png": {
+    "size": [
+      298,
+      64
+    ]
+  },
+  "vegetation/floating_grass.png": {
+    "size": [
+      178,
+      73
+    ]
+  },
+  "vegetation/small_trees.png": {
+    "size": [
+      174,
+      183
+    ]
+  },
+  "vegetation/hanging_vines.png": {
+    "size": [
+      170,
+      228
+    ]
+  },
+  "vegetation/floating_flowers.png": {
+    "size": [
+      134,
+      105
+    ]
+  },
+  "vegetation/glowing_plants.png": {
+    "size": [
+      156,
+      145
+    ]
+  },
+  "vegetation/hanging_roots.png": {
+    "size": [
+      200,
+      155
+    ]
+  },
+  "structures/floating_ruins.png": {
+    "size": [
+      310,
+      220
+    ]
+  },
+  "structures/broken_pillars.png": {
+    "size": [
+      170,
+      185
+    ]
+  },
+  "structures/ancient_arches.png": {
+    "size": [
+      228,
+      232
+    ]
+  },
+  "structures/floating_staircases.png": {
+    "size": [
+      295,
+      178
+    ],
+    "landing": [
+      [
+        13,
+        61,
+        138
+      ],
+      [
+        59,
+        101,
+        116
+      ],
+      [
+        101,
+        146,
+        93
+      ],
+      [
+        145,
+        191,
+        70
+      ],
+      [
+        192,
+        238,
+        47
+      ],
+      [
+        236,
+        282,
+        24
+      ]
+    ]
+  },
+  "structures/broken_bridges.png": {
+    "size": [
+      350,
+      177
+    ],
+    "landing": [
+      [
+        16,
+        119,
+        52
+      ],
+      [
+        230,
+        334,
+        58
+      ]
+    ]
+  },
+  "structures/suspended_platforms.png": {
+    "size": [
+      278,
+      172
+    ],
+    "landing": [
+      [
+        46,
+        232,
+        122
+      ]
+    ]
+  },
+  "environmental_objects/floating_rocks.png": {
+    "size": [
+      172,
+      160
+    ]
+  },
+  "environmental_objects/floating_clocks.png": {
+    "size": [
+      164,
+      159
+    ]
+  },
+  "environmental_objects/hanging_lanterns.png": {
+    "size": [
+      112,
+      183
+    ]
+  },
+  "environmental_objects/floating_books.png": {
+    "size": [
+      184,
+      133
+    ]
+  },
+  "environmental_objects/broken_statues.png": {
+    "size": [
+      170,
+      199
+    ]
+  },
+  "background/distant_floating_islands.png": {
+    "size": [
+      960,
+      288
+    ]
+  },
+  "background/abstract_mountains.png": {
+    "size": [
+      960,
+      312
+    ]
+  },
+  "background/large_floating_rocks.png": {
+    "size": [
+      390,
+      330
+    ]
+  },
+  "background/distant_ruins.png": {
+    "size": [
+      458,
+      220
+    ]
+  },
+  "background/dreamlike_sky.png": {
+    "size": [
+      960,
+      540
+    ]
+  },
+  "atmosphere/floating_clouds.png": {
+    "size": [
+      560,
+      150
+    ]
+  },
+  "atmosphere/atmospheric_fog.png": {
+    "size": [
+      960,
+      270
+    ]
+  },
+  "atmosphere/floating_particles.png": {
+    "size": [
+      480,
+      266
+    ]
+  },
+  "atmosphere/light_rays.png": {
+    "size": [
+      465,
+      350
+    ]
+  },
+  "atmosphere/star_particles.png": {
+    "size": [
+      960,
+      360
+    ]
+  },
+  "atmosphere/wind_trails.png": {
+    "size": [
+      385,
+      185
+    ]
+  }
+}
