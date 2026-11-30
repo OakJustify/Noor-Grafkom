@@ -5,7 +5,7 @@ import noor.config as C
 
 class SpawnDirector:
     def __init__(self, stage=1, sanity=None, seed=0):
-        self.stage = int(stage)
+        self.stage = C.stage_index(stage)
         self.sanity = sanity
         self.seed = seed
         self.entities = []  # list of dicts
@@ -15,7 +15,7 @@ class SpawnDirector:
         self._rng = __import__("random").Random(seed)
 
     def set_stage(self, stage):
-        self.stage = int(stage)
+        self.stage = C.stage_index(stage)
 
     def set_sanity(self, sanity):
         self.sanity = sanity

@@ -469,7 +469,7 @@ class GameplayScene:
             self.dev.update(dt, self)
         if self.card_timer > 0:
             self.card_timer -= dt
-        stage = self.level.get("stage", 1)
+        stage = C.stage_index(self.level.get("stage", 1))
         speed_mult = C.SPEED_MULT[stage - 1]
         was_ground = self.player.on_ground
         # Update ported obstacles (moving platforms, traps, enemies) and feed
@@ -604,7 +604,17 @@ class GameplayScene:
                     f"proc{stage}_{len(self.monsters) + len(newborns)}",
                     definition, x, m.y, stage,
                 )
-                child.y = m.y - child.height * 0.5
+                # Spawn child above parent to avoid visual overlap and falling
+                # Find a safe y position that's not inside platforms
+                safe_y = m.y - child.height * 0.8
+                for p in self.platforms:
+                    px, py, pw, ph = p
+                    if (px < x + child.width and px + pw > x and 
+                        py < safe_y + child.height and py + ph > safe_y):
+                        # Child would spawn inside platform, move it above
+                        safe_y = py - child.height
+                        break
+                child.y = safe_y
                 newborns.append(child)
         if newborns:
             cap = C.GLOBAL_ENTITY_CAP - len(self.monsters)
@@ -627,11 +637,20 @@ class GameplayScene:
                 if hasattr(m, "contact_heal"):
                     heal_amount = m.contact_heal(self.player)
                 if harmful:
+                    # Trigger attack animation when creature damages player
+                    if hasattr(m, "state"):
+                        m.state = "attack"
                     self.sanity.apply("contact")
                     self.player.invuln = C.INVULN
                     self.audio.cue("contact")
-                    self.player.x -= 50
-                elif heal_amount > 0:
+                    # Knock the player away from the monster (horizontal +
+                    # small vertical pop) instead of a fixed leftward shift.
+                    mx_c = mx + mw / 2
+                    px_c = px + pw / 2
+                    knock = 80.0 if mx_c < px_c else -80.0
+                    self.player.x += knock
+                    self.player.vy = -150.0
+                    self.player.on_ground = False
                     self.sanity.apply("heal", heal_amount)
                     self.player.invuln = C.INVULN * 0.5
                     self.audio.cue("checkpoint")
@@ -716,7 +735,7 @@ class GameplayScene:
         self.vista.draw_background(surface, self.camera.x, t, y_offset)
 
     def draw(self, surface):
-        stage = self.level.get("stage", 1)
+        stage = C.stage_index(self.level.get("stage", 1))
         pal = [(43, 42, 61), (31, 35, 48), (18, 20, 28), (7, 7, 10)]
         t = pygame.time.get_ticks() / 1000.0
         self._draw_vista(surface)
@@ -735,7 +754,7 @@ class GameplayScene:
             self.obstacles.draw(surface, self.camera.x, self.camera.y)
         except Exception:  # noqa: BLE001
             pass
-        stage = self.level.get("stage", 1)
+        stage = C.stage_index(self.level.get("stage", 1))
         sanity = self.sanity.s_eff if hasattr(self.sanity, "s_eff") else 0
         visual_stage = 3 if sanity >= 75 else (2 if sanity >= 50 else (1 if sanity >= 25 else 0))
         
@@ -808,7 +827,7 @@ class GameplayScene:
 
     def _draw_platforms(self, surface):
         """Draw all platforms using terrain assets."""
-        stage = self.level.get("stage", 1)
+        stage = C.stage_index(self.level.get("stage", 1))
         sanity = self.sanity.s_eff if hasattr(self.sanity, "s_eff") else 0
         tiles = self.level.get("tiles")
         if tiles:

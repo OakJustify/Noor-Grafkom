@@ -5,7 +5,7 @@ import noor.config as C
 
 class FragmentSystem:
     def __init__(self, stage=1, sanity=None):
-        self.stage = int(stage)
+        self.stage = C.stage_index(stage)
         self.sanity = sanity
         self.slots = []  # list of dict: {id, value, remaining, forgotten}
         self.glow_active = False
@@ -15,7 +15,7 @@ class FragmentSystem:
         self.collected_ids = set()
 
     def set_stage(self, stage):
-        self.stage = int(stage)
+        self.stage = C.stage_index(stage)
 
     def _defaults(self):
         return C.FRAGMENT_VALUE[self.stage], C.RETENTION[self.stage]

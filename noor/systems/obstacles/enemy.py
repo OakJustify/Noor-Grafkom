@@ -63,6 +63,7 @@ class EnemyObstacle(Obstacle):
         cx, cy = self.rect.center
 
         # Chase if player is within detection radius.
+        was_chasing = self.target is not None
         if player_pos is not None:
             dx = player_pos[0] - cx
             dy = player_pos[1] - cy
@@ -71,6 +72,22 @@ class EnemyObstacle(Obstacle):
                 self.target = player_pos
             else:
                 self.target = None
+        # When chase ends, don't snap to the patrol line: resume patrol
+        # from the nearest point on it so the enemy walks back smoothly.
+        if was_chasing and self.target is None:
+            sx, sy = self.patrol_start
+            ex, ey = self.patrol_end
+            seg_x, seg_y = ex - sx, ey - sy
+            seg_len2 = seg_x * seg_x + seg_y * seg_y
+            if seg_len2 > 0:
+                # invert the cosine ease so the patrol position matches the
+                # current position as closely as possible (no snap on transition)
+                ratio = ((self._fx - sx) * seg_x + (self._fy - sy) * seg_y) / seg_len2
+                ratio = max(0.0, min(1.0, ratio))
+                # ease = 0.5 - 0.5*cos(pi*t)  =>  t = acos(1 - 2*ease)/pi
+                ease = ratio
+                self._t = max(0.0, min(1.0, math.acos(max(-1.0, min(1.0, 1.0 - 2.0 * ease))) / math.pi))
+                self._direction = 1 if self._t < 0.5 else -1
 
         if self.target is not None:
             tx, ty = self.target

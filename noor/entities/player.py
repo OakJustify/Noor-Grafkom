@@ -95,7 +95,8 @@ class Player:
             bottom = self.y + self.height
             crossed_top = (prev_bottom <= py and bottom >= py and self.vy >= 0)
             # Also allow landing if already overlapping vertically (standing on it)
-            vertical_overlap = (bottom >= py and bottom <= py + 80 and self.vy >= 0)
+            # Player must be above or exactly at platform top
+            vertical_overlap = (bottom >= py and bottom <= py + 80 and self.y <= py and self.vy >= 0)
             if horiz_overlap and (crossed_top or vertical_overlap):
                 # Prefer highest platform (lowest py value = visually highest)
                 if best_platform is None or py < best_py:

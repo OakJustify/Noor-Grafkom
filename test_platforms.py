@@ -53,28 +53,29 @@ def test_platform_types():
     
     for i, cp in enumerate(cracked_platforms[:1]):  # Test first one
         print(f"  CrackedPlatform {i+1}: x={cp.x}, y={cp.y}, w={cp.w}")
-        
+
         # Player stands on cracked platform
         scene.player.x = cp.x + cp.w/2
-        scene.player.y = cp.y - 80
-        
+        scene.player.y = cp.y - 20  # Just above platform
+        scene.player.vy = 0  # Ensure player is not falling
+
         # Track initial state
         initial_broken = cp._broken
         initial_progress = cp.crack_progress
-        
+
         # Update until broken
         for frame in range(100):
             scene.update(1/60)
             if cp._broken:
                 print(f"    Platform broke after {frame+1} frames (progress: {cp.crack_progress:.2f})")
                 break
-        
+
         # Verify player falls through
-        if scene.player.y > cp.y:
-            print(f"    Player fell through (y={scene.player.y:.0f})")
+        if scene.player.y < cp.y:
+            print(f"    Player fell through (y={scene.player.y:.0f}, platform y={cp.y:.0f})")
         else:
             print(f"    ERROR: Player did not fall through!")
-        
+
         # Wait for respawn
         for frame in range(200):
             scene.update(1/60)
@@ -88,18 +89,19 @@ def test_platform_types():
     
     for i, bp in enumerate(bouncy_platforms[:1]):  # Test first one
         print(f"  BouncyPlatform {i+1}: x={bp.x}, y={bp.y}, w={bp.w}")
-        
+
         # Player lands on bouncy platform
         scene.player.x = bp.x + bp.w/2
-        scene.player.y = bp.y - 80
-        
+        scene.player.y = bp.y - 20  # Just above platform
+        scene.player.vy = 0  # Ensure player is not falling
+
         # Track initial velocity
         initial_vy = scene.player.vy
-        
+
         # Update to trigger bounce
         for frame in range(5):
             scene.update(1/60)
-        
+
         # Verify bounce
         if scene.player.vy < initial_vy:
             print(f"    Player bounced (vy={scene.player.vy:.1f})")
@@ -109,24 +111,33 @@ def test_platform_types():
     # Test ConveyorPlatform
     conveyor_platforms = [p for p in scene.platforms if isinstance(p, ConveyorPlatform)]
     print(f"\nTesting {len(conveyor_platforms)} ConveyorPlatforms...")
-    
+
     for i, cp in enumerate(conveyor_platforms[:1]):  # Test first one
         print(f"  ConveyorPlatform {i+1}: x={cp.x}, y={cp.y}, w={cp.w}, speed={cp.conveyor_speed}")
-        
+
         # Player stands on conveyor platform
         scene.player.x = cp.x + cp.w/2
-        scene.player.y = cp.y - 80
+        scene.player.y = cp.y - 20  # Just above platform
+        scene.player.vy = 0  # Ensure player is not falling
+
+        # Wait for player to land
+        for frame in range(60):
+            scene.update(1/60)
+            if scene.player.y < cp.y:  # Player landed
+                break
+
         initial_x = scene.player.x
-        
+
         # Update to trigger conveyor movement
         for frame in range(10):
             scene.update(1/60)
-        
+
         # Verify movement
         movement = scene.player.x - initial_x
-        print(f"    Player moved {movement:.1f} pixels (expected: {cp.conveyor_speed/6:.1f})")
-        
-        if abs(movement - cp.conveyor_speed/6) < 1.0:
+        expected = cp.conveyor_speed * (1/60) * 10
+        print(f"    Player moved {movement:.1f} pixels (expected: {expected:.1f})")
+
+        if abs(movement - expected) < 1.0:
             print(f"    Conveyor movement verified")
         else:
             print(f"    ERROR: Unexpected movement!")

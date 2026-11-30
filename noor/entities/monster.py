@@ -33,7 +33,10 @@ class Monster:
         feet = self.y + self.height
         probe = target_x + self.width if target_x > self.x else target_x
         best = None
-        for px, py, pw, ph in platforms:
+        for p in platforms:
+            if not getattr(p, "is_solid", True):
+                continue
+            px, py, pw, ph = p
             if not (px <= probe <= px + pw):
                 continue
             if py + ph <= self.y:
@@ -119,7 +122,10 @@ class Monster:
         self.vy += C.GRAVITY * dt
         self.y += self.vy * dt
         self.on_ground = False
-        for px, py, pw, _ph in platforms:
+        for p in platforms:
+            if not getattr(p, "is_solid", True):
+                continue
+            px, py, pw, _ph = p
             if (self.x + self.width > px and self.x < px + pw and
                     self.y + self.height >= py and
                     self.y + self.height <= py + max(_ph, 80) and

@@ -30,7 +30,7 @@ def corrupt_text(s, r, seed=None):
 
 class GlitchSystem:
     def __init__(self, stage=1, intensity=0.0, accessibility=None):
-        self.stage = int(stage)
+        self.stage = C.stage_index(stage)
         self.intensity = float(intensity)
         self.accessibility = accessibility or {}
         self.rng = random.Random(0)
@@ -38,7 +38,7 @@ class GlitchSystem:
         self._timer = 0.0
 
     def set_stage(self, stage):
-        self.stage = int(stage)
+        self.stage = C.stage_index(stage)
 
     def set_intensity(self, intensity):
         self.intensity = float(intensity)
@@ -51,7 +51,7 @@ class GlitchSystem:
 
     def update(self, dt, stage=None, intensity=None):
         if stage is not None:
-            self.stage = int(stage)
+            self.stage = C.stage_index(stage)
         if intensity is not None:
             self.intensity = float(intensity)
         if self._disabled():

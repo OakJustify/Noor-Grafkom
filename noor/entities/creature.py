@@ -321,8 +321,10 @@ class ProceduralMonster(Monster):
                 return "away"
             return "stop" if state in STOP_STATES else "roam"
         if self.always_hostile:
-            return "toward" if ctx.player_distance < 1200.0 else "roam"
+            # Aggressive: always chase the player, no distance cutoff.
+            return "toward"
         if self.territorial:
+            # Territorial: only attack inside own territory. Rarely leaves it.
             if self._player_in_territory(player):
                 return "toward"
             if self.archetype_name == "ambush" and ctx.player_distance < 180.0:
@@ -403,6 +405,7 @@ class ProceduralMonster(Monster):
         if mode == "stop":
             self.vx = 0.0
         elif mode == "roam":
+            # Regular roaming behavior - territory clamping handled after physics
             self.vx = self._walk_speed * self.dir
             if herd_influence > 0:
                 herd_dir = 1 if herd_cx >= cx else -1
@@ -422,6 +425,19 @@ class ProceduralMonster(Monster):
                 self.vy = 0.0
 
         self._apply_physics(dt, platforms)
+        # Territorial creatures rarely leave their territory: clamp position.
+        if self.territorial:
+            cx = self.x + self.width / 2
+            left = self.spawn_x - self.territory_radius
+            right = self.spawn_x + self.territory_radius
+            if cx < left:
+                self.x = left - self.width / 2
+                self.vx = max(0.0, self.vx)
+                self.dir = 1
+            elif cx > right:
+                self.x = right - self.width / 2
+                self.vx = min(0.0, self.vx)
+                self.dir = -1
 
         # -- footstep audio ------------------------------------------------
         if self.on_ground and abs(self.vx) > 2.0 and self._footstep_timer > 0.35:
@@ -469,6 +485,7 @@ class ProceduralMonster(Monster):
 
             # Predator attacks prey
             if self.is_predator and other.is_prey and dist < 80.0:
+                self.state = "attack"  # Trigger attack animation
                 other.alive = False
                 other.pending_vocal = "death"
             # Territorial fights same archetype
@@ -478,6 +495,7 @@ class ProceduralMonster(Monster):
                 and self.archetype_name == other.archetype_name
                 and dist < 60.0
             ):
+                self.state = "strike"  # Trigger attack animation
                 loser = self if random.Random(int(self.age * 1000)).random() < 0.5 else other
                 loser.alive = False
                 loser.pending_vocal = "death"

@@ -5,7 +5,7 @@ import noor.config as C
 
 class SanitySystem:
     def __init__(self, stage=1, S=None, cap=None, fragments=None):
-        self.stage = int(stage)
+        self.stage = C.stage_index(stage)
         self.fragments = fragments
         if S is None:
             S = C.S_MAX
@@ -29,7 +29,7 @@ class SanitySystem:
         return self.s_eff
 
     def set_stage(self, stage):
-        self.stage = int(stage)
+        self.stage = C.stage_index(stage)
         if self.cap > C.CAP[self.stage][1]:
             self.cap = C.CAP[self.stage][0]
 

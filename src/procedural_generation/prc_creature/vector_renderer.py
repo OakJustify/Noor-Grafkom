@@ -162,6 +162,8 @@ class CreatureVector:
         self.reduce_motion = False
         self.t = 0.0
         self.phase = 0.0
+        self.attack_timer = 0.0
+        self.attack_cooldown = 0.0
 
     # -- pose ---------------------------------------------------------
 
@@ -187,6 +189,17 @@ class CreatureVector:
             self.facing = 1 if facing > 0 else -1
         self.reduce_motion = bool(reduce_motion)
         self.t += max(0.0, float(dt))
+
+        # Handle attack animations
+        if state in ("attack", "strike"):
+            self.attack_timer += dt
+            if self.attack_timer > 0.8:  # Attack animation duration
+                self.attack_timer = 0.0
+                self.attack_cooldown = 0.3  # Brief cooldown after attack
+        elif self.attack_cooldown > 0:
+            self.attack_cooldown -= dt
+            if self.attack_cooldown <= 0:
+                self.attack_timer = 0.0
 
         speed = abs(self.vx)
         stride = max(18.0, self.body_len * 0.5)
@@ -291,19 +304,35 @@ class CreatureVector:
                     max(2, width),
                 )
 
-        _ellipse(surface, self.base, body_cx, body_cy, body_w, body_h)
+        # Apply attack animation distortion
+        attack_scale = 1.0
+        attack_offset_x = 0.0
+        attack_offset_y = 0.0
+        
+        if self.state in ("attack", "strike") and self.attack_timer < 0.6:
+            # Attack animation: stretch forward and lunge
+            attack_progress = self.attack_timer / 0.6
+            attack_scale = 1.0 + 0.2 * math.sin(attack_progress * math.pi)
+            attack_offset_x = self.facing * 8.0 * attack_progress
+            attack_offset_y = -4.0 * attack_progress
+        
+        body_cx += attack_offset_x
+        body_cy += attack_offset_y
+        
+        _ellipse(surface, self.base, body_cx, body_cy, body_w * attack_scale, body_h)
         _ellipse(
             surface,
             self.light,
             body_cx,
             body_cy + body_h * 0.16,
-            body_w * 0.62,
+            body_w * 0.62 * attack_scale,
             body_h * 0.35,
         )
-        self._draw_pattern(surface, body_cx, body_cy, body_w, body_h)
+        self._draw_pattern(surface, body_cx, body_cy, body_w * attack_scale, body_h)
 
-        self._draw_head(surface, body_cx, body_cy, body_w, body_h, upright=False)
-        self._draw_tail(surface, body_cx, body_cy, body_w, body_h)
+        # Draw head with attack pose
+        self._draw_head(surface, body_cx, body_cy, body_w * attack_scale, body_h, upright=False, attacking=self.state in ("attack", "strike"))
+        self._draw_tail(surface, body_cx, body_cy, body_w * attack_scale, body_h)
 
         if winged:
             self._draw_wings(surface, body_cx, body_cy, body_w, body_h, far=False)
@@ -351,21 +380,42 @@ class CreatureVector:
             _line(surface, color, knee, foot, max(2, width - 1))
             pygame.draw.circle(surface, color, (int(foot[0]), int(foot[1])), width)
 
-        _ellipse(surface, self.base, body_cx, body_cy, body_w, body_h)
+        # Apply attack animation distortion
+        attack_scale = 1.0
+        attack_offset_x = 0.0
+        attack_offset_y = 0.0
+        
+        if self.state in ("attack", "strike") and self.attack_timer < 0.6:
+            # Attack animation: stretch forward and lunge
+            attack_progress = self.attack_timer / 0.6
+            attack_scale = 1.0 + 0.15 * math.sin(attack_progress * math.pi)
+            attack_offset_x = self.facing * 6.0 * attack_progress
+            attack_offset_y = -3.0 * attack_progress
+        
+        body_cx += attack_offset_x
+        body_cy += attack_offset_y
+        
+        _ellipse(surface, self.base, body_cx, body_cy, body_w * attack_scale, body_h)
         _ellipse(
             surface,
             self.light,
             body_cx,
             body_cy + body_h * 0.1,
-            body_w * 0.55,
+            body_w * 0.55 * attack_scale,
             body_h * 0.5,
         )
-        self._draw_pattern(surface, body_cx, body_cy, body_w, body_h)
+        self._draw_pattern(surface, body_cx, body_cy, body_w * attack_scale, body_h)
 
-        # Arms swing opposite to the legs.
+        # Arms with attack pose
         for index, arm in enumerate(self.arms[:2]):
             phase = self.phase + arm.gait_phase_offset + (0.5 if index else 0.0)
             swing = math.sin(phase * 2.0 * math.pi) * stride * 0.35 if moving else 0.0
+            
+            # Attack arm movement
+            if self.state in ("attack", "strike") and self.attack_timer < 0.6:
+                attack_progress = self.attack_timer / 0.6
+                swing += self.facing * 15.0 * attack_progress
+            
             shoulder = (
                 body_cx + self.facing * body_w * 0.18,
                 body_cy - body_h * 0.22,
@@ -383,7 +433,8 @@ class CreatureVector:
                 max(2, int(arm.segments[0].thickness * 0.8)),
             )
 
-        self._draw_head(surface, body_cx, body_cy, body_w, body_h, upright=True)
+        # Draw head with attack pose
+        self._draw_head(surface, body_cx, body_cy, body_w * attack_scale, body_h, upright=True, attacking=self.state in ("attack", "strike"))
         self._draw_tail(surface, body_cx, body_cy, body_w, body_h)
 
         if self.state == "hit":
@@ -395,38 +446,69 @@ class CreatureVector:
                 2,
             )
 
-    def _draw_head(self, surface, body_cx, body_cy, body_w, body_h, upright):
+    def _draw_head(self, surface, body_cx, body_cy, body_w, body_h, upright, attacking=False):
         head_r = _clamp(self.head_r, 4.0, 15.0)
+        
+        # Attack pose: head lunges forward
+        attack_extension = 0.0
+        if attacking and self.attack_timer < 0.6:
+            attack_progress = self.attack_timer / 0.6
+            attack_extension = 12.0 * attack_progress
+        
         if upright:
-            head_x = body_cx + self.facing * body_w * 0.08
+            head_x = body_cx + self.facing * (body_w * 0.08 + attack_extension)
             head_y = body_cy - body_h * 0.5 - head_r * 0.7
         else:
             neck = _clamp(self.body_len * 0.14, 6.0, 22.0)
-            head_x = body_cx + self.facing * (body_w * 0.45 + neck * 0.4)
+            head_x = body_cx + self.facing * (body_w * 0.45 + neck * 0.4 + attack_extension)
             head_y = body_cy - body_h * 0.16
+        
+        # Draw neck with attack extension
+        neck_start_x = body_cx + self.facing * body_w * 0.3
+        neck_start_y = body_cy - body_h * 0.1
         _line(
             surface,
             self.base,
-            (body_cx + self.facing * body_w * 0.3, body_cy - body_h * 0.1),
+            (neck_start_x, neck_start_y),
             (head_x, head_y),
             max(2, int(head_r * 0.7)),
         )
+        
+        # Draw head with attack effects
         pygame.draw.circle(
             surface, self.base, (int(head_x), int(head_y)), int(head_r)
         )
+        
+        # Add attack glow effect
+        if attacking and self.attack_timer < 0.6:
+            glow_surf = pygame.Surface((int(head_r * 4), int(head_r * 4)), pygame.SRCALPHA)
+            pygame.draw.circle(
+                glow_surf,
+                (255, 100, 100, 100),
+                (int(head_r * 2), int(head_r * 2)),
+                int(head_r * 1.5),
+            )
+            surface.blit(glow_surf, (int(head_x - head_r * 2), int(head_y - head_r * 2)))
+        
         pygame.draw.circle(
             surface,
             self.accent,
             (int(head_x + self.facing * head_r * 0.25), int(head_y)),
             max(1, int(head_r * 0.2)),
         )
+        
+        # Eyes with attack intensity
+        eye_intensity = 1.0
+        if attacking and self.attack_timer < 0.6:
+            eye_intensity = 1.5 + 0.5 * math.sin(self.attack_timer * 20)
+        
         eye_x = head_x + self.facing * head_r * 0.35
         eye_y = head_y - head_r * 0.15
         pygame.draw.circle(
             surface,
             (22, 22, 28),
             (int(eye_x), int(eye_y)),
-            max(1, int(head_r * 0.18)),
+            max(1, int(head_r * 0.18 * eye_intensity)),
         )
 
     def _draw_tail(self, surface, body_cx, body_cy, body_w, body_h):
@@ -525,13 +607,48 @@ class CreatureVector:
                 surface, color, (int(point[0]), int(point[1])), int(radius)
             )
         head = points[-1] if self.facing > 0 else points[0]
-        pygame.draw.circle(
-            surface, self.base, (int(head[0]), int(head[1])), int(width * 1.1)
-        )
-        eye_x = head[0] + self.facing * width * 0.35
-        pygame.draw.circle(
-            surface, (22, 22, 28), (int(eye_x), int(head[1] - width * 0.2)), 2
-        )
+        
+        # Attack animation for serpentine creatures
+        if self.state in ("attack", "strike") and self.attack_timer < 0.6:
+            attack_progress = self.attack_timer / 0.6
+            # Head lunge
+            head_x = head[0] + self.facing * width * 2.0 * attack_progress
+            head_y = head[1]
+            
+            # Draw extended head
+            pygame.draw.circle(
+                surface, self.base, (int(head_x), int(head_y)), int(width * 1.1)
+            )
+            
+            # Attack glow
+            glow_surf = pygame.Surface((int(width * 6), int(width * 6)), pygame.SRCALPHA)
+            pygame.draw.circle(
+                glow_surf,
+                (255, 100, 100, 100),
+                (int(width * 3), int(width * 3)),
+                int(width * 2.5),
+            )
+            surface.blit(glow_surf, (int(head_x - width * 3), int(head_y - width * 3)))
+            
+            # Extended fangs
+            fang_x = head_x + self.facing * width * 0.8
+            fang_y = head_y
+            _line(surface, (255, 100, 100), (head_x, head_y), (fang_x, fang_y), 3)
+            
+            # Eyes with attack intensity
+            eye_x = head_x + self.facing * width * 0.35
+            pygame.draw.circle(
+                surface, (255, 100, 100), (int(eye_x), int(head_y - width * 0.2)), 3
+            )
+        else:
+            pygame.draw.circle(
+                surface, self.base, (int(head[0]), int(head[1])), int(width * 1.1)
+            )
+            eye_x = head[0] + self.facing * width * 0.35
+            pygame.draw.circle(
+                surface, (22, 22, 28), (int(eye_x), int(head[1] - width * 0.2)), 2
+            )
+        
         if self.state == "hit":
             pygame.draw.circle(
                 surface, (230, 90, 90), (int(head[0]), int(head[1])), int(width * 2), 2
@@ -571,8 +688,36 @@ class CreatureVector:
         pygame.draw.circle(
             surface, self.accent, (int(x), int(cy)), max(1, int(radius * 0.35))
         )
+        
+        # Attack animation for floating creatures
+        if self.state in ("attack", "strike") and self.attack_timer < 0.6:
+            attack_progress = self.attack_timer / 0.6
+            # Pulsing effect during attack
+            pulse = 1.0 + 0.3 * math.sin(attack_progress * math.pi * 4)
+            glow_radius = int(radius * 0.35 * pulse)
+            pygame.draw.circle(
+                surface, (255, 100, 100), (int(x), int(cy)), glow_radius, 2
+            )
+            # Tendril attack extension
+            for index, tendril in enumerate(self.tendrils[:3]):
+                length = max(8.0, sum(seg.length for seg in tendril.segments) * 0.7)
+                angle = math.pi / 2.0 + (index - 1) * 0.5
+                point = (x, cy + radius * 0.6)
+                attack_point = (
+                    point[0] + math.cos(angle) * length * attack_progress,
+                    point[1] + math.sin(angle) * length * attack_progress,
+                )
+                _line(surface, (255, 100, 100), point, attack_point, 3)
+        
         eye_x = x + self.facing * radius * 0.35
-        pygame.draw.circle(surface, (22, 22, 28), (int(eye_x), int(cy - radius * 0.2)), 2)
+        eye_y = cy - radius * 0.2
+        # Eye intensity during attack
+        if self.state in ("attack", "strike") and self.attack_timer < 0.6:
+            eye_intensity = 1.5 + 0.5 * math.sin(self.attack_timer * 20)
+            pygame.draw.circle(surface, (255, 100, 100), (int(eye_x), int(eye_y)), 3)
+        else:
+            pygame.draw.circle(surface, (22, 22, 28), (int(eye_x), int(eye_y)), 2)
+        
         if self.state == "hit":
             pygame.draw.circle(
                 surface, (230, 90, 90), (int(x), int(cy)), int(radius * 2.2), 2
@@ -613,8 +758,45 @@ class CreatureVector:
         pygame.draw.circle(
             surface, self.accent, (int(x), int(cy - radius * 0.2)), max(2, int(radius * 0.25))
         )
-        eye_x = x + self.facing * radius * 0.3
-        pygame.draw.circle(surface, (22, 22, 28), (int(eye_x), int(cy - radius * 0.25)), 2)
+        
+        # Attack animation for amorphous creatures
+        if self.state in ("attack", "strike") and self.attack_timer < 0.6:
+            attack_progress = self.attack_timer / 0.6
+            # Body pulsation during attack
+            pulse = 1.0 + 0.4 * math.sin(attack_progress * math.pi * 3)
+            attack_radius = int(radius * pulse)
+            
+            # Draw pulsing body
+            for index in range(3):
+                ox = math.sin(self.t * 1.4 + index * 2.1) * radius * 0.28
+                oy = math.cos(self.t * 1.1 + index * 1.7) * radius * 0.18
+                _ellipse(
+                    surface,
+                    self.base if index != 1 else self.light,
+                    x + ox,
+                    cy + oy,
+                    attack_radius * (1.5 - index * 0.12),
+                    attack_radius * (1.2 + index * 0.08),
+                )
+            
+            # Attack tentacles
+            for index, pod in enumerate(self.pods[:3]):
+                length = max(6.0, sum(seg.length for seg in pod.segments) * 0.6)
+                angle = math.pi * (0.15 + 0.7 * (index / max(1, len(self.pods[:3]) - 1)))
+                point = (x, cy)
+                attack_point = (
+                    point[0] + math.cos(angle) * length * attack_progress,
+                    point[1] + math.sin(angle) * length * attack_progress,
+                )
+                _line(surface, (255, 100, 100), point, attack_point, max(3, int(radius * 0.4)))
+            
+            # Glowing eye
+            eye_x = x + self.facing * radius * 0.3
+            pygame.draw.circle(surface, (255, 100, 100), (int(eye_x), int(cy - radius * 0.25)), 4)
+        else:
+            eye_x = x + self.facing * radius * 0.3
+            pygame.draw.circle(surface, (22, 22, 28), (int(eye_x), int(cy - radius * 0.25)), 2)
+        
         if self.state == "hit":
             pygame.draw.circle(
                 surface, (230, 90, 90), (int(x), int(cy)), int(radius * 2.2), 2

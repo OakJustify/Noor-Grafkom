@@ -91,7 +91,7 @@ class AudioManager:
 
     def load_stage(self, stage):
         """Render (or reuse) the ambience stems for a stage and start looping."""
-        stage = max(1, int(stage))
+        stage = C.stage_index(stage)
         self.stage = stage
         if stage == self._stem_stage:
             return True
@@ -116,7 +116,7 @@ class AudioManager:
     def set_intensity(self, I, stage=None):
         self.intensity = max(0.0, min(1.0, float(I)))
         if stage is not None:
-            self.stage = int(stage)
+            self.stage = C.stage_index(stage)
 
     def set_stage(self, stage):
         if int(stage) != self.stage:

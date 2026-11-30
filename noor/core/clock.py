@@ -5,7 +5,7 @@ import noor.config as C
 
 class DiseaseClock:
     def __init__(self, stage=1, active_time=0.0, paused=False, seed=0):
-        self.stage = int(stage)
+        self.stage = C.stage_index(stage)
         self.active_time = float(active_time)
         self.paused = bool(paused)
         self.seed = seed
