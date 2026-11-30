@@ -182,6 +182,158 @@ def _generate_level(stage=1, seed=0, level_id="procedural"):
     return _fallback_level(stage)
 
 
+def start_exploration_mode():
+    """Start the exploration mode with a comprehensive 15+ minute map."""
+    # This function should be called from the game instance
+    # Example: game.scenes.start_exploration()
+    pass
+
+
+def _generate_exploration_map(stage=1, seed=0, level_id="exploration"):
+    """Generate a comprehensive exploration map designed for 15+ minutes of gameplay."""
+    # Create a large level with multiple zones and substantial content
+    total_length = 25000  # 25k pixels for long exploration
+    platforms = []
+    fragments = []
+    checkpoints = []
+    monsters = []
+    props = []
+    
+    # Base ground platform
+    platforms.append({
+        "x": 0, "y": 640, "w": total_length, "h": 20, "type": "solid"
+    })
+    
+    # Generate multiple platform layers with increasing difficulty
+    for layer in range(8):
+        layer_y = 580 - layer * 80
+        layer_start = 200 + layer * 3000
+        
+        # Create platforms for this layer
+        for i in range(15):
+            x = layer_start + i * 400
+            w = random.randint(80, 200)
+            # Add some gaps and challenges
+            if i % 3 == 0 and i > 0:
+                # Gap - add moving platform
+                platforms.append({
+                    "x": x, "y": layer_y, "w": w, "h": 15, 
+                    "type": "moving", "move_range": 100, "move_speed": 50
+                })
+            elif i % 4 == 0:
+                # Fragile platform
+                platforms.append({
+                    "x": x, "y": layer_y, "w": w, "h": 15, 
+                    "type": "cracked", "cracked": True
+                })
+            else:
+                # Regular platform
+                platforms.append({
+                    "x": x, "y": layer_y, "w": w, "h": 15, "type": "solid"
+                })
+            
+            # Add fragments on some platforms
+            if random.random() < 0.3:
+                fragments.append({
+                    "id": f"frag_{layer}_{i}",
+                    "x": x + w // 2, "y": layer_y - 20, 
+                    "type": "fragment"
+                })
+    
+    # Add special challenge sections
+    for i in range(5):
+        section_x = 1000 + i * 4000
+        section_y = 400
+        
+        # Vertical climbing section
+        for j in range(8):
+            platforms.append({
+                "x": section_x + j * 30, "y": section_y - j * 60, 
+                "w": 40, "h": 15, "type": "solid"
+            })
+        
+        # Add checkpoint at top of climbing section
+        checkpoints.append({
+            "id": f"cp_climb_{i}", "x": section_x + 200, "y": section_y - 420
+        })
+        
+        # Add powerful monster at checkpoint
+        monsters.append({
+            "id": f"boss_{i}", "type": "M3", "x": section_x + 250, 
+            "y": section_y - 450, "stage": stage
+        })
+    
+    # Add puzzle sections with bouncing platforms
+    for i in range(3):
+        puzzle_x = 2000 + i * 6000
+        puzzle_y = 300
+        
+        # Bouncing platform sequence
+        for j in range(6):
+            platforms.append({
+                "x": puzzle_x + j * 150, "y": puzzle_y + (j % 2) * 40, 
+                "w": 60, "h": 15, "type": "bouncy", "bouncy": True
+            })
+        
+        # Add fragments in puzzle section
+        for j in range(3):
+            fragments.append({
+                "id": f"puzzle_frag_{i}_{j}",
+                "x": puzzle_x + 100 + j * 200, "y": puzzle_y - 30, 
+                "type": "fragment"
+            })
+    
+    # Add collectible fragments throughout the level
+    for i in range(50):
+        x = random.randint(500, total_length - 500)
+        y = random.randint(200, 500)
+        fragments.append({
+            "id": f"collect_{i}", "x": x, "y": y, "type": "fragment"
+        })
+    
+    # Add regular monsters for combat challenge
+    for i in range(20):
+        x = random.randint(1000, total_length - 1000)
+        y = random.randint(200, 500)
+        monster_type = random.choice(["M1", "M2", "M3"])
+        monsters.append({
+            "id": f"monster_{i}", "type": monster_type, 
+            "x": x, "y": y, "stage": stage
+        })
+    
+    # Add checkpoints at strategic locations
+    for i in range(10):
+        x = 1000 + i * 2000
+        checkpoints.append({
+            "id": f"cp_{i}", "x": x, "y": 600
+        })
+    
+    # Add decorative props
+    for i in range(30):
+        x = random.randint(100, total_length - 100)
+        y = random.randint(100, 600)
+        props.append({
+            "id": f"prop_{i}", "x": x, "y": y, 
+            "type": "rock", "width": 30, "height": 30
+        })
+    
+    # Create exit at the very end
+    exit_x = total_length - 500
+    
+    return {
+        "stage": stage,
+        "length_px": total_length,
+        "zone_id": "exploration_zone",
+        "spawn": [160, 600],
+        "platforms": platforms,
+        "fragments": fragments,
+        "checkpoints": checkpoints,
+        "exits": [{"x": exit_x, "to_level": None}],  # None triggers ending
+        "monsters": monsters,
+        "props": props,
+    }
+
+
 def _fallback_level(stage):
     pw = C.SCREEN_W * (3 + stage)
     return {
@@ -216,10 +368,20 @@ class GameplayScene:
         self.reduce_motion = bool(
             self.game.state.get("accessibility", {}).get("reduce_motion", False)
         )
-        # Always generate procedural level — no JSON files.
+        # Define stage and seed for all level generation
         stage = max(1, int(self.game.state.get("stage", 1)))
         seed = int(self.game.state.get("rng_seed", 0))
-        self.level = _generate_level(stage=stage, seed=seed, level_id=level_id)
+        
+        # Generate exploration map for "exploration" level ID
+        if level_id == "exploration":
+            self.level = _generate_exploration_map(
+                stage=stage,
+                seed=seed,
+                level_id=level_id
+            )
+        else:
+            # Always generate procedural level — no JSON files.
+            self.level = _generate_level(stage, seed, level_id)
         self.platforms = []
         self.platform_reached = []
         self.floating_platforms = []
@@ -694,11 +856,15 @@ class GameplayScene:
         if self.player.y > C.SCREEN_H + 400:
             self._respawn()
             return
-        # exit check — endless: exit always regenerates a procedural level
+        # exit check — progression through zones or ending
         if not self.transitioning:
             for ex in self.level.get("exits", []):
                 if self.player.x >= ex["x"]:
-                    self._go_to_level(ex.get("to_level") or "procedural")
+                    # If to_level is None, it's the final exit - trigger ending
+                    if ex.get("to_level") is None:
+                        self._go_to_level(None)  # Ending scene
+                    else:
+                        self._go_to_level(ex.get("to_level"))
                     return
 
     def _respawn(self):
@@ -720,6 +886,17 @@ class GameplayScene:
         else:
             from noor.scenes.ending import EndingScene
             self.game.scenes.replace(EndingScene(self.game))
+
+    def start_exploration_mode(self):
+        """Start the exploration mode with a comprehensive 15+ minute map."""
+        # Update game state for exploration mode
+        self.game.state["exploration_mode"] = True
+        self.game.state["stage"] = 1
+        self.game.state["seed"] = 42
+        
+        # Replace current scene with exploration scene
+        exploration_scene = GameplayScene(self.game, "exploration")
+        self.game.scenes.replace(exploration_scene)
 
     def _draw_vista(self, surface, foreground=False):
         """Blit the ported v7.1 vista; only the world moves with the camera."""

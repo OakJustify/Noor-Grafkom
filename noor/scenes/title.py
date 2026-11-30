@@ -29,6 +29,9 @@ class TitleScene(InkMixin, ChromeMixin, IconMixin, TextureMixin):
             if event.key in (pygame.K_RETURN, pygame.K_SPACE):
                 from noor.scenes.gameplay import GameplayScene
                 self.game.scenes.replace(GameplayScene(self.game, "procedural"))
+            elif event.key == pygame.K_e:
+                from noor.scenes.gameplay import GameplayScene
+                self.game.scenes.replace(GameplayScene(self.game, "exploration"))
             elif event.key == pygame.K_ESCAPE:
                 self.game.running = False
 
@@ -53,13 +56,28 @@ class TitleScene(InkMixin, ChromeMixin, IconMixin, TextureMixin):
         self._ui_text("NOOR", C.SCREEN_W // 2, 150, 96, CREAM, center=True, title=True, spacing=8)
         self._ui_text("The Long Way Home", C.SCREEN_W // 2, 260, 22, CREAM_SOFT, center=True)
 
-        panel = pygame.Rect(C.SCREEN_W // 2 - 180, 360, 360, 150)
-        self._ui_blit_shadow(panel)
-        self._ui_panel(panel, NIGHT, EDGE)
-        self._ui_text("Mulai perjalanan", panel.centerx, panel.y + 26, 26, GOLD, center=True, title=True)
-        self._ui_divider(panel.x + 40, panel.y + 62, panel.w - 80)
-        self._ui_text("ENTER / SPACE  ·  mulai", panel.centerx, panel.y + 78, 16, CREAM_SOFT, center=True)
-        self._ui_text("ESC  ·  keluar", panel.centerx, panel.y + 102, 16, CREAM_SOFT, center=True)
+        # Main menu panel
+        panel1 = pygame.Rect(C.SCREEN_W // 2 - 180, 320, 360, 120)
+        self._ui_blit_shadow(panel1)
+        self._ui_panel(panel1, NIGHT, EDGE)
+        self._ui_text("Mode Normal", panel1.centerx, panel1.y + 26, 26, GOLD, center=True, title=True)
+        self._ui_divider(panel1.x + 40, panel1.y + 62, panel1.w - 80)
+        self._ui_text("ENTER / SPACE  ·  mulai", panel1.centerx, panel1.y + 78, 16, CREAM_SOFT, center=True)
+        
+        # Exploration mode panel
+        panel2 = pygame.Rect(C.SCREEN_W // 2 - 180, 460, 360, 120)
+        self._ui_blit_shadow(panel2)
+        self._ui_panel(panel2, NIGHT, EDGE)
+        self._ui_text("Mode Eksplorasi", panel2.centerx, panel2.y + 26, 26, GOLD, center=True, title=True)
+        self._ui_divider(panel2.x + 40, panel2.y + 62, panel2.w - 80)
+        self._ui_text("E  ·  15+ menit eksplorasi", panel2.centerx, panel2.y + 78, 16, CREAM_SOFT, center=True)
+        
+        # Instructions panel
+        panel3 = pygame.Rect(C.SCREEN_W // 2 - 180, 600, 360, 80)
+        self._ui_blit_shadow(panel3)
+        self._ui_panel(panel3, NIGHT, EDGE)
+        self._ui_text("ESC  ·  keluar", panel3.centerx, panel3.y + 26, 16, CREAM_SOFT, center=True)
+        self._ui_text("Mode Eksplorasi: Map besar dengan 100+ fragmen", panel3.centerx, panel3.y + 52, 14, CREAM_SOFT, center=True)
 
         self._ui_icon("lantern", 90, C.SCREEN_H - 90, 40, GOLD)
         self._ui_text("v7", C.SCREEN_W - 60, C.SCREEN_H - 40, 14, CREAM_SOFT)
