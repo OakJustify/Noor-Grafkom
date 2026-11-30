@@ -124,6 +124,10 @@ class Platform:
     island_middle: int = 0
     island_bottom: int = 0
     island_flip: bool = False
+    is_reached: bool = True
+    cracked: bool = False
+    bouncy: bool = False
+    conveyor_speed: float = 0.0
 
 
 @dataclass(frozen=True)

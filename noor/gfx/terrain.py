@@ -94,6 +94,8 @@ class TerrainRenderer:
         self._sprite_cache = {}
         self._modular_cache = {}
         self._tile_cache = {}
+        self._skin_cache = {}
+        self.material = "wood"
 
     def _get_sprite(self, asset_id: str, variant: str, stage: int) -> pygame.Surface:
         """Get cached sprite or load it."""
@@ -316,6 +318,125 @@ class TerrainRenderer:
         surf, top = self._tile_cache[key]
         rx, ry = camera.apply((tiles["x0"], top))
         surface.blit(surf, (int(rx), int(ry)))
+
+    def draw_skin_terrain(self, surface, camera, tiles):
+        """Draw terrain with v7.1 material skins (tile grid + platform sprites).
+
+        Runs are grouped by surface height AND surface material so moss, stone
+        and wood do not overwrite each other. The bright rim sits exactly on
+        the collision surface.
+        """
+        from .materials import MATERIALS, material_tile, tile_skin
+
+        ts = int(tiles["tile_size"])
+        surface_y = tiles["surface_y"]
+        mats = tiles["materials"]
+        x0 = float(tiles["x0"])
+
+        # Build (x, y, w, material) runs from the tile surface.
+        runs = []
+        start = 0
+        for i in range(1, len(surface_y) + 1):
+            same = (i < len(surface_y)
+                    and surface_y[i] == surface_y[start]
+                    and mats[i][0] == mats[start][0])
+            if same:
+                continue
+            runs.append((x0 + start * ts, surface_y[start],
+                         (i - start) * ts, mats[start][0]))
+            start = i
+
+        tiles_by_material = {}
+        depth = len(mats[0]) * ts if mats else ts * 8
+        for (rx, ry, rw, mat) in runs:
+            rw = int(rw)
+            sx, sy = camera.apply((rx, ry))
+            if sx > surface.get_width() or sx + rw < 0:
+                continue
+            material = tile_skin(mat, self.material)
+            tile = tiles_by_material.get(material)
+            if tile is None:
+                tile = material_tile(material, 42)
+                tiles_by_material[material] = tile
+            area = pygame.Rect(int(sx), int(sy), rw, depth)
+            previous = surface.get_clip()
+            surface.set_clip(previous.clip(area))
+            # World-aligned tiling keeps the pattern continuous across steps.
+            phase_x = int(rx) % 128
+            phase_y = int(ry) % 96
+            for tx in range(int(sx) - phase_x, int(sx) + rw + 128, 128):
+                for ty in range(int(sy) - phase_y, int(sy) + depth + 96, 96):
+                    surface.blit(tile, (tx, ty))
+            surface.set_clip(previous)
+            base, _face, edge = MATERIALS[material]
+            pygame.draw.rect(surface, base, (int(sx), int(sy), rw, 5))
+            pygame.draw.line(surface, edge, (int(sx), int(sy)),
+                             (int(sx) + rw - 1, int(sy)), 2)
+
+    def draw_world_terrain(self, surface, camera, tiles):
+        """Draw the ported v7.1 island terrain from the worldgen tile surface.
+
+        Wide runs use the authored floating-soil floor strip, narrow steps use
+        the hanging ledge sprites. The strip is scaled by 4/3 because the v7.1
+        stage is 960x540 while the v7 canvas is 1280x720.
+        """
+        from .world import islands
+
+        strip_w, strip_h = 469, 197  # authored 352x148 at 960x540, scaled 4/3
+        if islands.floor_sprite(False, (strip_w, strip_h)) is None:
+            # Cairo pack missing: keep the material-tile skin as the fallback.
+            return self.draw_skin_terrain(surface, camera, tiles)
+
+        ts = int(tiles["tile_size"])
+        surface_y = tiles["surface_y"]
+        mats = tiles["materials"]
+        x0 = float(tiles["x0"])
+
+        runs = []
+        start = 0
+        for i in range(1, len(surface_y) + 1):
+            if i < len(surface_y) and surface_y[i] == surface_y[start]:
+                continue
+            top = mats[start][0] if mats else ""
+            runs.append((x0 + start * ts, surface_y[start], (i - start) * ts, top))
+            start = i
+
+        for (rx, ry, rw, top) in runs:
+            rw = int(rw)
+            sx, sy = camera.apply((rx, ry))
+            if sx > surface.get_width() or sx + rw < 0:
+                continue
+            if rw >= strip_w:
+                art = islands.floor_sprite(False, (strip_w, strip_h))
+                if art is None:
+                    continue
+                area = pygame.Rect(int(sx), int(sy), rw, strip_h)
+                previous = surface.get_clip()
+                surface.set_clip(previous.clip(area))
+                pygame.draw.rect(surface, islands.ROCK, area)
+                stride = art.get_width()
+                first = max(0, -int(sx) // stride)
+                for cell, col in enumerate(range(int(sx) + first * stride,
+                                                 int(sx) + rw, stride), first):
+                    strip = islands.floor_sprite(bool(cell % 2), (strip_w, strip_h))
+                    if strip is not None:
+                        surface.blit(strip, (col, int(sy)),
+                                     (0, 0, min(stride, int(sx) + rw - col), strip_h))
+                surface.set_clip(previous)
+            else:
+                art = islands.ledge_sprite(rw, ts, int(rx) // 80 % 2)
+                if art is None:
+                    continue
+                pygame.draw.rect(surface, islands.ROCK,
+                                 (int(sx), int(sy), rw, ts))
+                surface.blit(art, (int(sx), int(sy)))
+            pygame.draw.line(surface, islands.RIM, (int(sx), int(sy)),
+                             (int(sx) + rw - 1, int(sy)), 3)
+            if top == "water":
+                # v7.1's island pack has no water skin; keep the v7 cue readable.
+                pygame.draw.rect(surface, (52, 108, 162), (int(sx), int(sy), rw, 14))
+                pygame.draw.line(surface, (120, 190, 230), (int(sx), int(sy)),
+                                 (int(sx) + rw - 1, int(sy)), 2)
 
     def draw_floating_island(
         self,

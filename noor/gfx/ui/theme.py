@@ -1,0 +1,15 @@
+"""Slate, bone and the single amber accent (ported from nur_game ui/theme)."""
+
+NIGHT = (21, 29, 40)
+SLATE = (31, 44, 53)
+HOVER = (46, 61, 68)
+PRESSED = (38, 51, 60)
+EDGE = (115, 137, 138)
+CREAM = (243, 238, 216)
+CREAM_SOFT = (204, 214, 201)
+DISABLED = (164, 179, 179)
+GOLD = (224, 190, 123)
+GOLD_LIGHT = (238, 208, 147)
+SAGE = (166, 196, 179)
+TRACK = (73, 89, 99)
+PAPER = (233, 221, 197)

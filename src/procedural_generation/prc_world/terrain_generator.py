@@ -202,6 +202,126 @@ def _water_bodies(hydro, matmap: MaterialMap, biome: BiomeDef) -> List[WaterBody
     return bodies
 
 
+def _roll_platform_behavior(rng: random.Random) -> dict:
+    """Mutually exclusive special behavior for a floating platform."""
+    roll = rng.random()
+    if roll < 0.25:
+        return {"cracked": True, "bouncy": False, "conveyor_speed": 0.0}
+    if roll < 0.35:
+        return {"cracked": False, "bouncy": True, "conveyor_speed": 0.0}
+    if roll < 0.45:
+        return {"cracked": False, "bouncy": False,
+                "conveyor_speed": rng.choice((-60.0, 60.0))}
+    return {"cracked": False, "bouncy": False, "conveyor_speed": 0.0}
+
+
+def _place_floating_platforms(matmap: MaterialMap, rng: random.Random) -> List[Platform]:
+    """Add platformer-style floating ledges above the continuous ground.
+
+    Sparse layout: ~12-16 main platforms with wide gaps (280-360 px), each gap
+    bridged by a single mid-height stepping stone. Heights alternate between a
+    high band (448-512) and a low band (544-576) so upper and lower platforms
+    never crowd the same vertical slice. Every platform is reachability-checked.
+    """
+    from .zone_definition import Platform
+
+    ts = matmap.tile_size
+    n = len(matmap.surface_y)
+    platforms: List[Platform] = []
+    anchors: List[Tuple[float, float, float]] = []
+
+    MAX_UP = 96
+    MAX_DOWN = 256
+    MAX_HORIZ = 200
+    widths = (128, 160, 192, 224)
+    high_offsets = (144, 160, 176)
+    low_offsets = (96, 112)
+
+    endx = matmap.x0 + n * ts - 200
+
+    def ground_y_at(px):
+        idx = int((px - matmap.x0) / ts)
+        idx = max(0, min(n - 1, idx))
+        return float(matmap.surface_y[idx])
+
+    def reachable(cx, cy, width):
+        gy = ground_y_at(cx)
+        if gy - cy <= MAX_UP and cy <= gy - 32:
+            return True
+        for (ax, ay, aw) in anchors:
+            gap = (cx - width / 2.0) - (ax + aw / 2.0)
+            if gap < 0:
+                gap = 0.0
+            dy = cy - ay
+            if gap <= MAX_HORIZ and -MAX_UP <= dy <= MAX_DOWN:
+                return True
+        return False
+
+    def make_platform(x, y, width):
+        cx = x + width / 2.0
+        gy = ground_y_at(cx)
+        if y < 120 or y >= gy - 32:
+            y = gy - 96
+        is_reached = reachable(cx, y, width)
+        p = Platform(
+            x=float(x), y=float(y), width=float(width), height=float(ts),
+            layer_type="MID", biome_decor_hint="",
+            island_top=rng.randrange(6), island_middle=rng.randrange(6),
+            island_bottom=rng.randrange(6), island_flip=rng.random() < 0.5,
+            is_reached=is_reached,
+            **_roll_platform_behavior(rng),
+        )
+        platforms.append(p)
+        if is_reached:
+            anchors.append((cx, y, width))
+        return p
+
+    x = matmap.x0 + rng.randint(200, 320)
+    high = False
+    prev_y_cluster = None
+    while x < endx - 200:
+        width = rng.choice(widths)
+        if x + width > endx:
+            width = endx - x
+            if width < 64:
+                break
+        gy = ground_y_at(x + width / 2)
+        if prev_y_cluster is None:
+            off = rng.choice((80, 96))
+        elif high:
+            off = int(round((gy - (prev_y_cluster - rng.choice((32, 48, 64)))) / 1.0))
+            off = max(128, min(192, off))
+        else:
+            off = int(round((gy - (prev_y_cluster + rng.choice((32, 48, 64)))) / 1.0))
+            off = max(80, min(144, off))
+        y = round((gy - off) / ts) * ts
+        if y < 120 or y >= gy - 32:
+            y = gy - 96
+        make_platform(x, y, width)
+        prev_y_cluster = y
+
+        # stepping stone in the gap (mid height)
+        gap = rng.randint(280, 360)
+        stone_x = x + width + (gap - 128) // 2
+        if stone_x + 96 < endx:
+            stone_w = rng.choice((96, 128))
+            if stone_x + stone_w <= endx:
+                sgy = ground_y_at(stone_x + stone_w / 2)
+                if platforms and platforms[-1].is_reached:
+                    prev_y = platforms[-1].y
+                    stone_y = round((prev_y - rng.choice((0, 32, 48, 64))) / ts) * ts
+                else:
+                    stone_y = round((sgy - rng.choice((96, 112))) / ts) * ts
+                if stone_y < 120 or stone_y >= sgy - 32:
+                    stone_y = sgy - 96
+                make_platform(stone_x, stone_y, stone_w)
+                prev_y_cluster = platforms[-1].y
+
+        x = x + width + gap
+        high = not high
+    return platforms
+
+
 def generate_level_terrain(zone_id: str, world_sanity: float,
                            seed: int = 42) -> LevelTerrain:
     """Main entry point: generate full LevelTerrain for a zone."""
@@ -226,6 +346,9 @@ def generate_level_terrain(zone_id: str, world_sanity: float,
     matmap = build_material_map(fields, hydro, x0=zone.x_range[0])
 
     platforms = extract_surface_platforms(matmap, random.Random(tgen.seed))
+    # Add platformer-style floating ledges (gaps + height variation) above the
+    # continuous walkable ground.
+    platforms = platforms + _place_floating_platforms(matmap, random.Random(tgen.seed + 1))
     decor = tgen.place_decor(platforms, biome, world_sanity,
                              splitmix64(seed, f"decor_{zone_id}"))
     fragments = tgen.place_fragments(platforms, zone_id, world_sanity,

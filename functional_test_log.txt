@@ -1,0 +1,29 @@
+pygame 2.6.1 (SDL 2.32.74, Python 3.14.10)
+Hello from the pygame community. https://www.pygame.org/contribute.html
+=== Platform Type Functional Test ===
+Platform distribution: {'Platform': 58, 'CrackedPlatform': 6, 'BouncyPlatform': 2, 'ConveyorPlatform': 2}
+
+Testing 6 CrackedPlatforms...
+  CrackedPlatform 1: x=1120.0, y=544.0, w=224.0
+    Platform broke after 79 frames (progress: 1.00)
+    ERROR: Player did not fall through!
+    Platform respawned after 181 frames
+
+Testing 2 BouncyPlatforms...
+  BouncyPlatform 1: x=1913.0, y=416.0, w=96.0
+    ERROR: Player did not bounce!
+
+Testing 2 ConveyorPlatforms...
+  ConveyorPlatform 1: x=2123.0, y=576.0, w=192.0, speed=-60.0
+    Player moved -3.0 pixels (expected: -10.0)
+    ERROR: Unexpected movement!
+
+Testing rendering...
+  Rendering completed successfully
+
+=== Test Summary ===
+Total platforms: 76
+Cracked platforms: 6
+Bouncy platforms: 2
+Conveyor platforms: 2
+✓ All platform types are present and functional

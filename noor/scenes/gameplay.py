@@ -12,12 +12,17 @@ from noor.core.clock import DiseaseClock
 from noor.core.input import InputState
 from noor.entities.monster import Monster
 from noor.entities.player import Player
+from noor.entities.platform import Platform, CrackedPlatform, BouncyPlatform, ConveyorPlatform
 from noor.entities.props import Prop
-from noor.gfx.environment import draw_layer1, draw_layer3, draw_layer4
 from noor.gfx.terrain import create_terrain_renderer
 from noor.gfx.player_sprite import PlayerSprite
+from noor.gfx.world import Vista
+from noor.gfx.world.vista import GROUND_LINE
 from noor.systems.camera import Camera
 from noor.systems.checkpoint import CheckpointSystem
+from noor.systems.obstacles import (
+    ObstacleManager, GenConstraints, generate_chapter_layout,
+)
 from noor.systems.director import SpawnDirector
 from noor.systems.fragments import FragmentSystem
 from noor.systems.glitch import GlitchSystem
@@ -67,6 +72,10 @@ def _terrain_to_level_dict(terrain, stage: int, level_id: str) -> dict:
             "w": int(p.width),
             "h": int(p.height),
             "type": p.layer_type.lower(),
+            "is_reached": bool(p.is_reached),
+            "cracked": bool(p.cracked),
+            "bouncy": bool(p.bouncy),
+            "conveyor_speed": float(p.conveyor_speed),
             "island": {
                 "top": p.island_top,
                 "middle": p.island_middle,
@@ -132,6 +141,7 @@ def _terrain_to_level_dict(terrain, stage: int, level_id: str) -> dict:
         "zone_id": terrain.zone_id,
         "world_sanity": terrain.world_sanity,
         "biome": terrain.biome.id.value,
+        "biome_palette": terrain.biome.decor_palette,
     }
 
 _ANIM = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "src", "procedural_generation", "prc_animation")
@@ -211,12 +221,37 @@ class GameplayScene:
         seed = int(self.game.state.get("rng_seed", 0))
         self.level = _generate_level(stage=stage, seed=seed, level_id=level_id)
         self.platforms = []
+        self.platform_reached = []
+        self.floating_platforms = []
+        self.floating_reached = []
         for p in self.level.get("platforms", []):
-            self.platforms.append((p["x"], p["y"], p["w"], p["h"]))
+            if p.get("cracked"):
+                plat = CrackedPlatform.from_worldgen(p)
+            elif p.get("bouncy"):
+                plat = BouncyPlatform.from_worldgen(p)
+            elif p.get("conveyor_speed"):
+                plat = ConveyorPlatform.from_worldgen(p)
+            else:
+                plat = Platform.from_worldgen(p)
+            self.platforms.append(plat)
+            self.platform_reached.append(plat.is_reached)
+            if plat.kind == "mid":
+                self.floating_platforms.append(plat)
+                self.floating_reached.append(plat.is_reached)
+        # Base platforms (ground tiles) are immutable; obstacles may add moving ones.
+        self._base_platforms = list(self.platforms)
+        self._base_reached = list(self.platform_reached)
         self.spawn = self.level.get("spawn", [160, 600])
         self.player = Player(self.spawn[0], self.spawn[1])
         self.player_sprite = PlayerSprite()
         self.camera = Camera(self.level.get("length_px", C.SCREEN_W))
+        # v7.1 has no vertical camera: keep the ground line fixed and let the
+        # player jump on screen instead of scrolling the whole world.
+        tiles = self.level.get("tiles") or {}
+        ground = float((tiles.get("surface_y")
+                        or [self.platforms[0].y if self.platforms else 640])[0])
+        self._camera_target_y = ground - self.player.height / 2
+        self.camera.y = self._camera_target_y - C.SCREEN_H / 2
         self.audio = self.game.audio
         self.audio.load_stage(stage)
         self.sanity = SanitySystem(stage=stage, S=self.game.state["S"], cap=self.game.state["cap"], fragments=None)
@@ -253,9 +288,38 @@ class GameplayScene:
         for pr in self.level.get("props", []):
             self.props.append(Prop(pr.get("id", "p"), pr.get("type", "prop"), pr["x"], pr["y"], pr.get("spots")))
         self.font = pygame.font.SysFont(None, 24)
+        self._card_font = pygame.font.SysFont(None, 40)
         self.dev = DevMode() if DevMode is not None else None
         self.player_motion = SecondaryMotion() if SecondaryMotion else None
         self.terrain_renderer = create_terrain_renderer(rng_seed=int(self.game.state.get("rng_seed", 0)))
+        # Ported v7.1 world vista (authored 960x540, tiles scaled to v7).
+        palette = str(self.level.get("biome_palette", ""))
+        self.vista = Vista(
+            seed=int(self.game.state.get("rng_seed", 0)),
+            forest=palette in ("taiga", "mire", "labyrinth_taiga",
+                               "labyrinth_mire", "fractured_grove"),
+            size=(C.SCREEN_W, C.SCREEN_H),
+        )
+        # Ported obstacle system from v7.1 (moving platforms, traps, enemies, blocks).
+        self.obstacles = ObstacleManager()
+        try:
+            stage = max(1, int(self.level.get("stage", 1)))
+            constraints = GenConstraints(
+                level_width=float(self.level.get("length_px", C.SCREEN_W)),
+                level_height=float(C.SCREEN_H),
+                spawn_x=float(self.spawn[0]),
+                spawn_y=float(self.spawn[1]),
+                floor_y=640.0,
+                static_platforms=list(self.platforms),
+            )
+            generate_chapter_layout(self.obstacles, stage - 1, constraints)
+            # Activate enemies so they can threaten the player (v7.1 leaves them idle).
+            from noor.systems.obstacles import EnemyObstacle
+            for obs in self.obstacles.obstacles:
+                if isinstance(obs, EnemyObstacle):
+                    obs.activate()
+        except Exception:  # noqa: BLE001 - never let obstacles break the level
+            self.obstacles = ObstacleManager()
         self.ambient = []
         if level_id == "procedural":
             self._spawn_ambient()
@@ -317,7 +381,7 @@ class GameplayScene:
         """Three visual-only creatures so the procedural level shows the rigs."""
         if CreatureAnimator is None or draw_creature is None:
             return
-        candidates = [p for p in self.platforms if p[2] >= 220 and p[0] > 500]
+        candidates = [p for p in self.platforms if p.w >= 220 and p.x > 500]
         if not candidates:
             return
         kinds = ("biped", "quadruped", "floating")
@@ -408,7 +472,47 @@ class GameplayScene:
         stage = self.level.get("stage", 1)
         speed_mult = C.SPEED_MULT[stage - 1]
         was_ground = self.player.on_ground
+        # Update ported obstacles (moving platforms, traps, enemies) and feed
+        # their current rects into the platform list used by player physics.
+        try:
+            self.obstacles.update(dt, (self.player.x + self.player.width / 2,
+                                       self.player.y + self.player.height / 2))
+        except Exception:  # noqa: BLE001
+            pass
+        base_rects = [pygame.Rect(int(p.x), int(p.y), int(p.w), int(p.h))
+                      for p in self._base_platforms]
+        moving_rects = []
+        for r in self.obstacles.blocking_rects():
+            # Moving platforms must not become impassable walls when they
+            # overlap static geometry: drop them from collision so the player
+            # can pass through instead of getting stuck.
+            if any(r.colliderect(br) for br in base_rects):
+                continue
+            moving_rects.append(r)
+        self.platforms = list(self._base_platforms) + [
+            Platform(r.x, r.y, r.w, r.h) for r in moving_rects
+        ]
+        self.platform_reached = list(self._base_reached) + [
+            True for _ in moving_rects
+        ]
+        for p in self.platforms:
+            p.update(dt)
         self.player.update(dt, self.inp, self.platforms, speed_mult=speed_mult)
+        # Contact damage from traps/enemies.
+        try:
+            pr = pygame.Rect(int(self.player.x), int(self.player.y),
+                             self.player.width, self.player.height)
+            for obs in self.obstacles.damaging():
+                if obs.rect.colliderect(pr) and self.player.invuln <= 0:
+                    self.sanity.apply("contact")
+                    self.player.invuln = C.INVULN
+                    self.audio.cue("contact")
+                    kx, ky = getattr(obs, "knockback", (0.0, 0.0))
+                    self.player.x += -60 if obs.rect.centerx < self.player.x else 60
+                    self.player.vy = ky if ky else -120.0
+                    break
+        except Exception:  # noqa: BLE001
+            pass
         if self.player_sprite.available():
             if self.player.covering:
                 anim_state = "focus"
@@ -560,7 +664,7 @@ class GameplayScene:
             if hasattr(m, "pending_footstep"):
                 m.pending_footstep = None
         # camera
-        self.camera.update(dt, (self.player.x + self.player.width / 2, self.player.y + self.player.height / 2))
+        self.camera.update(dt, (self.player.x + self.player.width / 2, self._camera_target_y))
         # reset frame inputs
         self.inp.reset_frame()
         # save state
@@ -598,12 +702,24 @@ class GameplayScene:
             from noor.scenes.ending import EndingScene
             self.game.scenes.replace(EndingScene(self.game))
 
+    def _draw_vista(self, surface, foreground=False):
+        """Blit the ported v7.1 vista; only the world moves with the camera."""
+        t = pygame.time.get_ticks() / 1000.0
+        if foreground:
+            self.vista.draw_foreground(surface, self.camera.x)
+            return
+        # The backdrop is vertically fixed. The camera rests with the ground at
+        # SCREEN_H/2 + half the player, so align the authored 445/540 horizon
+        # once and never follow the vertical camera (that made the sky jump).
+        rest_surface = C.SCREEN_H / 2 + self.player.height / 2
+        y_offset = round(rest_surface - GROUND_LINE)
+        self.vista.draw_background(surface, self.camera.x, t, y_offset)
+
     def draw(self, surface):
         stage = self.level.get("stage", 1)
         pal = [(43, 42, 61), (31, 35, 48), (18, 20, 28), (7, 7, 10)]
         t = pygame.time.get_ticks() / 1000.0
-        draw_layer4(surface, self.camera, t)
-        draw_layer3(surface, self.camera, t)
+        self._draw_vista(surface)
         overlay = pygame.Surface((C.SCREEN_W, C.SCREEN_H), pygame.SRCALPHA)
         overlay.fill((*pal[stage - 1], 40))
         surface.blit(overlay, (0, 0))
@@ -614,6 +730,11 @@ class GameplayScene:
         """Draw decorative terrain elements (floating islands, rocks, etc.)."""
         if not hasattr(self, 'terrain_renderer'):
             return
+        # Ported obstacles (moving platforms, traps, enemies, blocks).
+        try:
+            self.obstacles.draw(surface, self.camera.x, self.camera.y)
+        except Exception:  # noqa: BLE001
+            pass
         stage = self.level.get("stage", 1)
         sanity = self.sanity.s_eff if hasattr(self.sanity, "s_eff") else 0
         visual_stage = 3 if sanity >= 75 else (2 if sanity >= 50 else (1 if sanity >= 25 else 0))
@@ -653,11 +774,16 @@ class GameplayScene:
         else:
             rx, ry = self.camera.apply((self.player.x + mx, self.player.y + my))
             pygame.draw.rect(surface, (237, 227, 208), (rx, ry, self.player.width, self.player.height))
+        self._draw_vista(surface, foreground=True)
         r = self.sanity.radius()
         cx, cy = self.camera.apply((self.player.x + self.player.width / 2, self.player.y + 20))
-        s = pygame.Surface((r * 2, r * 2), pygame.SRCALPHA)
-        pygame.draw.circle(s, (255, 210, 122, 30), (r, r), int(r))
-        surface.blit(s, (cx - r, cy - r))
+        # Rebuild the sanity vignette only when its radius changes; otherwise reuse.
+        r_int = int(r)
+        if getattr(self, "_sanity_r", None) != r_int:
+            self._sanity_r = r_int
+            self._sanity_surf = pygame.Surface((r_int * 2, r_int * 2), pygame.SRCALPHA)
+            pygame.draw.circle(self._sanity_surf, (255, 210, 122, 30), (r_int, r_int), r_int)
+        surface.blit(self._sanity_surf, (cx - r_int, cy - r_int))
         t = self.font.render(f"S:{self.sanity.s_eff:.0f} R:{r:.0f} stage:{stage}", True, (230, 220, 200))
         surface.blit(t, (10, 10))
         bar_w, bar_h = 180, 10
@@ -673,9 +799,8 @@ class GameplayScene:
             x += 16
         if self.card_timer > 0:
             name = self.game.i18n.t(f"level.{self.level_id}")
-            t = pygame.font.SysFont(None, 40).render(name, True, (235, 225, 205))
+            t = self._card_font.render(name, True, (235, 225, 205))
             surface.blit(t, (C.SCREEN_W // 2 - t.get_width() // 2, 120))
-        draw_layer1(surface, self.camera, pygame.time.get_ticks() / 1000.0)
         if apply_lighting is not None:
             apply_lighting(surface, pygame.time.get_ticks() / 1000.0)
         if self.dev is not None:
@@ -687,7 +812,42 @@ class GameplayScene:
         sanity = self.sanity.s_eff if hasattr(self.sanity, "s_eff") else 0
         tiles = self.level.get("tiles")
         if tiles:
-            self.terrain_renderer.draw_tiles(surface, self.camera, tiles, sanity)
+            from noor.gfx.materials import biome_material
+            self.terrain_renderer.material = biome_material(
+                str(self.level.get("biome_palette", "")))
+            self.terrain_renderer.draw_world_terrain(surface, self.camera, tiles)
+            # Floating ledges (platformer platforms) drawn on top of the ground.
+            from noor.gfx.world import islands
+            for i, p in enumerate(self.floating_platforms):
+                rx, ry = self.camera.apply((p.x, p.y))
+                if rx > C.SCREEN_W or rx + p.w < 0:
+                    continue
+                if not getattr(p, "is_solid", True):
+                    # broken: draw a faint ghost
+                    ghost = pygame.Surface((int(p.w), int(p.h)), pygame.SRCALPHA)
+                    ghost.fill((80, 60, 50, 60))
+                    surface.blit(ghost, (rx, ry))
+                    continue
+                art = islands.ledge_sprite(int(p.w), int(p.h), int(p.x) // 80 % 2)
+                if art is not None:
+                    pygame.draw.rect(surface, islands.ROCK, (rx, ry, p.w, p.h))
+                    surface.blit(art, (rx, ry))
+                pygame.draw.line(surface, islands.RIM, (rx, ry), (rx + p.w - 1, ry), 3)
+                # crack indicator
+                cp = getattr(p, "crack_progress", 0.0)
+                if cp > 0:
+                    # draw crack lines proportional to progress
+                    for k in range(1, int(cp * 4) + 1):
+                        cx = rx + int(p.w * k / 5)
+                        pygame.draw.line(surface, (220, 180, 120), (cx, ry), (cx + 4, ry + int(p.h)), 1)
+                reached = self.floating_reached[i] if i < len(self.floating_reached) else True
+                marker = (80, 200, 120) if reached else (220, 80, 80)
+                pygame.draw.rect(surface, marker, (rx + 4, ry + 4, 6, 6))
+                # Type indicator: bouncy (blue) / conveyor (amber).
+                if getattr(p, "bouncy", False):
+                    pygame.draw.rect(surface, (100, 160, 230), (rx + 12, ry + 4, 6, 6))
+                if getattr(p, "conveyor_speed", 0.0):
+                    pygame.draw.rect(surface, (230, 180, 80), (rx + 20, ry + 4, 6, 6))
             return
         for (x, y, w, h) in self.platforms:
             # Need to get platform type and island variant from level data

@@ -152,3 +152,28 @@ def test_fallen_monster_is_culled_with_animator():
     scene.update(1 / 60)
     assert monster.id not in [m.id for m in scene.monsters]
     assert monster.id not in scene.monster_anims
+
+
+def test_vista_does_not_follow_vertical_camera(monkeypatch):
+    monkeypatch.setattr(pygame.time, "get_ticks", lambda: 1000)
+    pygame.init()
+    scene = GameplayScene(FakeGame(), "procedural")
+    top = pygame.Surface((C.SCREEN_W, C.SCREEN_H))
+    low = pygame.Surface((C.SCREEN_W, C.SCREEN_H))
+    scene.camera.y = 248
+    scene._draw_vista(top)
+    scene.camera.y = 150
+    scene._draw_vista(low)
+    assert pygame.image.tobytes(top, "RGB") == pygame.image.tobytes(low, "RGB")
+
+
+def test_jump_does_not_scroll_camera_vertically():
+    pygame.init()
+    scene = GameplayScene(FakeGame(), "procedural")
+    scene.update(1 / 60)
+    rest_y = scene.camera.y
+    scene.player.vy = -700
+    scene.player.on_ground = False
+    for _ in range(30):
+        scene.update(1 / 60)
+    assert abs(scene.camera.y - rest_y) < 0.001

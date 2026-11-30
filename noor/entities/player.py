@@ -84,7 +84,11 @@ class Player:
         best_platform = None
         best_py = -1
         for p in platforms:
-            px, py, pw, _ph = p
+            if not getattr(p, "is_solid", True):
+                continue
+            px = getattr(p, "x", p[0])
+            py = getattr(p, "y", p[1])
+            pw = getattr(p, "w", p[2])
             # Horizontal overlap (use current x for standing, prev_x for landing detection)
             horiz_overlap = (self.x + self.width > px and self.x < px + pw)
             # Vertical: check if we crossed the platform top this frame
@@ -95,16 +99,28 @@ class Player:
             if horiz_overlap and (crossed_top or vertical_overlap):
                 # Prefer highest platform (lowest py value = visually highest)
                 if best_platform is None or py < best_py:
-                    best_platform = (px, py, pw)
+                    best_platform = p
                     best_py = py
         if best_platform:
-            px, py, pw = best_platform
+            px = getattr(best_platform, "x", best_platform[0])
+            py = getattr(best_platform, "y", best_platform[1])
+            pw = getattr(best_platform, "w", best_platform[2])
+            was_standing = self._standing_on
+            if was_standing is not None and was_standing is not best_platform and hasattr(was_standing, "on_leave"):
+                was_standing.on_leave(self)
             self.y = py - self.height
             self.vy = 0
             self.on_ground = True
             self._standing_on = best_platform
+            if (was_standing is None or was_standing is not best_platform) and hasattr(best_platform, "on_land"):
+                best_platform.on_land(self)
+            if hasattr(best_platform, "on_stand"):
+                best_platform.on_stand(self, dt)
         else:
+            if self._standing_on is not None and hasattr(self._standing_on, "on_leave"):
+                self._standing_on.on_leave(self)
             self._standing_on = None
+            self.on_ground = False
         # bounds
         self.x = max(self.x, 0)
         # stamina drain while running

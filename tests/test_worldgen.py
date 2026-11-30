@@ -38,8 +38,9 @@ def test_surface_is_walkable_and_fully_covered():
     # No rise steeper than one tile per column (ascent clamp).
     for prev, cur in zip(q, q[1:]):
         assert cur >= prev - TILE_SIZE
-    # Platforms tile the whole surface with no gaps or overlaps.
-    assert sum(p.width for p in t.platforms) == len(q) * TILE_SIZE
+    # Platforms tile the whole *ground* surface with no gaps or overlaps.
+    ground_plats = [p for p in t.platforms if p.layer_type == "GROUND"]
+    assert sum(p.width for p in ground_plats) == len(q) * TILE_SIZE
     assert sorted(_plats(t))[0][0] == t.tiles["x0"]
 
 
@@ -48,6 +49,8 @@ def test_platforms_match_tile_surface():
     ts = t.tiles["tile_size"]
     surf = t.tiles["surface_y"]
     for p in t.platforms:
+        if p.layer_type != "GROUND":
+            continue
         c0 = int(round((p.x - t.tiles["x0"]) / ts))
         n = int(p.width / ts)
         assert all(int(surf[c]) == int(p.y) for c in range(c0, c0 + n))
